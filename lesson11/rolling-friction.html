@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>摩擦與純滾動</title>
+<link rel="stylesheet" href="sim.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<style>
+.tabs { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.tabs a { padding: 6px 12px; min-height: 34px; display: inline-flex; align-items: center; text-decoration: none; color: var(--ink-2); background: var(--surface-2); }
+.tabs a[aria-current="page"] { background: var(--accent); color: var(--accent-ink); font-weight: 650; }
+.badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-weight: 750; font-size: 14px; }
+.badge.ok { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); }
+.badge.bad { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+table.ro td.f { text-align: left; color: var(--muted); font-size: 12px; }
+label.chk { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); margin: 4px 0; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="bar">
+    <div class="title"><a class="back" href="./">第11堂</a>　摩擦夠不夠純滾動？<small>μ ≥ μ<sub>min</sub> = β tanθ / (1+β)</small></div>
+    <nav class="tabs" aria-label="分頁"><a href="rolling-views.html">三視圖</a><a href="rolling-friction.html" aria-current="page">摩擦與純滾動</a></nav>
+    <span class="badge ok" id="badge">純滾動 ✓</span>
+    <button type="button" class="btn" id="btnPanel">⚙ 收起參數</button>
+    <button type="button" class="btn icon" id="btnTheme" title="切換深色／淺色">🌓</button>
+  </header>
+  <main class="stage" id="stage"><canvas id="cv" aria-label="球沿斜面滾下，摩擦不夠時會打滑"></canvas></main>
+  <div class="trans">
+    <button type="button" class="btn icon" id="btnReset" title="回到開始">⏮</button>
+    <button type="button" class="btn icon" id="btnBack">◀</button>
+    <button type="button" class="btn icon primary" id="btnPlay" title="播放／暫停（空白鍵）">▶</button>
+    <button type="button" class="btn icon" id="btnFwd">▶|</button>
+    <div class="scrub"><input id="scrub" type="range" min="0" max="1000" step="1" value="0" aria-label="時間"></div>
+    <span class="time" id="timeLab">t = 0.00 s</span>
+    <select id="speed" aria-label="播放速度">
+      <option value="0.1">0.1×</option>
+      <option value="0.25" selected>0.25×</option>
+      <option value="0.5">0.5×</option>
+      <option value="1">1×</option>
+    </select>
+  </div>
+  <aside class="panel">
+    <div class="panel-inner">
+      <section class="sec">
+        <h3>參數</h3>
+        <div class="param">
+          <span class="lab">物體</span><span class="val"></span>
+          <span class="seg" id="betaSeg" style="grid-column:1/-1">
+            <button type="button" data-beta="0.4" aria-pressed="true">實心球 2/5</button>
+            <button type="button" data-beta="0.5" aria-pressed="false">圓盤 1/2</button>
+            <button type="button" data-beta="1" aria-pressed="false">圓環 1</button>
+            <button type="button" data-beta="custom" aria-pressed="false">自訂</button>
+          </span>
+        </div>
+        <div class="param">
+          <span class="lab">β = I/(MR²)</span>
+          <span class="val"><span data-for="beta">0.40</span></span>
+          <input id="beta" type="range" min="0" max="3" step="0.01" value="0.4" aria-label="beta">
+        </div>
+        <div class="param">
+          <span class="lab">摩擦係數 μ（假設 μ<sub>s</sub> = μ<sub>k</sub>）</span>
+          <span class="val"><span data-for="mu">0.15</span></span>
+          <input id="mu" type="range" min="0" max="0.6" step="0.01" value="0.15" aria-label="摩擦係數">
+        </div>
+        <div class="param">
+          <span class="lab">斜面角度 θ</span>
+          <span class="val"><span data-for="theta">25</span>°</span>
+          <input id="theta" type="range" min="5" max="45" step="1" value="25" aria-label="角度">
+        </div>
+        <label class="chk"><input type="checkbox" id="norm" checked> 箭頭長度跟著目前 v<sub>cm</sub> 縮放（只看比例）</label>
+        <label class="chk"><input type="checkbox" id="ghost" checked> 打滑時畫「如果純滾動」的虛線球</label>
+      </section>
+      <section class="sec">
+        <h3>結果（對照例題 8）</h3>
+        <div id="results"></div>
+      </section>
+      <section class="sec">
+        <h3>極限檢查（例題 8(d)）</h3>
+        <div id="limits"></div>
+      </section>
+      <section class="sec">
+        <h3>公式</h3>
+        <div class="formula" data-tex="f=\dfrac{\beta}{1+\beta}Mg\sin\theta\le\mu Mg\cos\theta\;\Rightarrow\;\mu_{\min}=\dfrac{\beta}{1+\beta}\tan\theta">μ_min = β tanθ/(1+β)</div>
+        <p class="keyline"><b>μ ≥ μ<sub>min</sub>：純滾動。</b>靜摩擦只需要 β/(1+β)·Mg sinθ，a = g sinθ/(1+β)，α = a/R，一直保持 v<sub>cm</sub> = Rω，接觸點 v = 0。</p>
+        <div class="formula" data-tex="\mu<\mu_{\min}:\; a_{\mathrm{cm}}=g(\sin\theta-\mu\cos\theta),\quad \alpha=\dfrac{\mu g\cos\theta}{\beta R}">打滑：a = g(sinθ − μcosθ)，α = μg cosθ/(βR)</div>
+        <p class="keyline"><b>μ &lt; μ<sub>min</sub>：一開始就打滑。</b>動摩擦 μMg cosθ 沿斜面向上，平移加速比純滾動快、轉動加速比純滾動慢，所以 v<sub>cm</sub> &gt; Rω，差距越來越大（從靜止放手，在斜面上追不回來）。接觸點對斜面往下滑：v<sub>接觸</sub> = v<sub>cm</sub> − Rω。</p>
+        <p class="keyline">簡化：這裡把靜摩擦與動摩擦係數當成同一個 μ。β 越大（質量越靠外），μ<sub>min</sub> 越大，圓環最容易打滑。</p>
+      </section>
+      <section class="sec">
+        <h3>此刻</h3>
+        <div id="readout"></div>
+      </section>
+      <details class="keys"><summary>快捷鍵</summary>
+        <ul><li><kbd>空白</kbd> 播放／暫停</li><li><kbd>Home</kbd> 回到開始</li><li><kbd>P</kbd> 收起參數</li></ul>
+      </details>
+    </div>
+  </aside>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script src="sim-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  const UI = SimUI;
+  const g = UI.G;
+  const R = 0.3;            // 球半徑 (m)
+  const N = 8;              // 邊緣記號數
+  const TRACK = 6;          // 斜面長 (m)
+  const canvas = document.getElementById('cv');
+  const PRESETS = [{ b: 0.4, name: '球' }, { b: 0.5, name: '盤' }, { b: 1, name: '環' }];
+  const state = { beta: 0.4, custom: false, mu: 0.15, theta: 25, t: 0, speed: 0.25, playing: false, norm: true, ghost: true };
+  let raf = 0, last = 0;
+
+  // ---------- 物理 ----------
+  function th() { return state.theta * Math.PI / 180; }
+  function muMinOf(b) { return b / (1 + b) * Math.tan(th()); }
+  function muMin() { return muMinOf(state.beta); }
+  function slipping() { return state.mu < muMin() - 1e-12; }
+  function aRoll() { return g * Math.sin(th()) / (1 + state.beta); }
+  function accel() { return slipping() ? g * (Math.sin(th()) - state.mu * Math.cos(th())) : aRoll(); }
+  function alpha() { return slipping() ? state.mu * g * Math.cos(th()) / (state.beta * R) : accel() / R; }
+  function duration() { return Math.sqrt(2 * TRACK / accel()); }
+  function clampT(t) { return Math.max(0, Math.min(duration(), t)); }
+  function sAt(t) { t = clampT(t); return 0.5 * accel() * t * t; }
+  function vAt(t) { return accel() * clampT(t); }
+  function wAt(t) { return alpha() * clampT(t); }
+  function phiAt(t) { t = clampT(t); return 0.5 * alpha() * t * t; }
+  function frame() {
+    const a = th();
+    return { d: { x: -Math.cos(a), y: -Math.sin(a) }, n: { x: -Math.sin(a), y: Math.cos(a) } };
+  }
+  function center(s, F) { return { x: s * F.d.x + R * F.n.x, y: s * F.d.y + R * F.n.y }; }
+  function velocity(r, v, w, F) { return { x: v * F.d.x - w * r.y, y: v * F.d.y + w * r.x }; }
+  function contactAngle(F) { return Math.atan2(-F.n.y, -F.n.x); }
+  function wrap(a) { a %= 2 * Math.PI; return a < 0 ? a + 2 * Math.PI : a; }
+  function results() {
+    const b = state.beta, s = Math.sin(th()), c = Math.cos(th());
+    const slip = slipping(), a = accel(), al = alpha();
+    const kr = slip ? b * (al * R) * (al * R) / (a * a + b * (al * R) * (al * R)) : b / (1 + b);
+    return { b: b, muMin: muMin(), slip: slip, a: a, aRoll: aRoll(), alpha: al, fNeed: b / (1 + b) * s, fMax: state.mu * c,
+      fAct: slip ? state.mu * c : b / (1 + b) * s, kRot: kr, kRotRoll: b / (1 + b) };
+  }
+
+  // ---------- 播放 ----------
+  function pause() { state.playing = false; cancelAnimationFrame(raf); last = 0; }
+  function play() {
+    if (state.t >= duration() - 1e-3) state.t = 0;
+    state.playing = true; last = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(tick);
+  }
+  function toggle() { state.playing ? pause() : play(); }
+  function tick(now) {
+    if (!state.playing) return;
+    if (last) {
+      state.t += Math.min(0.05, (now - last) / 1000) * state.speed;
+      if (state.t >= duration()) { state.t = duration(); pause(); render(); return; }
+    }
+    last = now; render(); raf = requestAnimationFrame(tick);
+  }
+  function seek(t) { state.t = clampT(t); render(); }
+  function restart() { pause(); state.t = 0; render(); }
+
+  // ---------- 繪圖 ----------
+  function render() {
+    const p = UI.beginFrame(canvas);
+    if (!p) return;
+    const pal = p.pal, u = p.u, ctx = p.ctx;
+    const F = frame();
+    const res = results();
+    const slip = res.slip;
+    const s = sAt(state.t), v = vAt(state.t), w = wAt(state.t), phi = phiAt(state.t);
+    const Rpx = p.h * 0.155;
+    const k = Rpx / R;
+    const C = center(s, F);
+    const ox = p.w * 0.42, oy = p.h * 0.52;
+    const X = (q) => ({ x: ox + (q.x - C.x) * k, y: oy - (q.y - C.y) * k });
+    const vRef = state.norm ? 1 : Math.sqrt(2 * accel() * TRACK);
+    const vDraw = state.norm ? 1 : v;
+    const wDraw = state.norm ? res.alpha / res.a : w;     // ω/v 在整段過程固定
+    const q = 0.8 * Rpx / vRef;
+    const V = (vec) => ({ x: vec.x * q, y: -vec.y * q });
+    const markColor = (i) => [pal.warn, pal.a, pal.c, pal.gold][((i % N) + N) % 4];
+    const bad = pal.warn;
+
+    // 格線
+    const step = 0.5, half = { x: p.w / k / 2 + 1, y: p.h / k / 2 + 1 };
+    for (let gx = Math.floor((C.x - half.x * 1.2) / step) * step; gx < C.x + half.x * 1.2; gx += step) {
+      const a = X({ x: gx, y: 0 }); p.line(a.x, 0, a.x, p.h, { color: pal.grid, width: 1 });
+    }
+    for (let gy = Math.floor((C.y - half.y) / step) * step; gy < C.y + half.y; gy += step) {
+      const a = X({ x: 0, y: gy }); p.line(0, a.y, p.w, a.y, { color: pal.grid, width: 1 });
+    }
+    // 斜面
+    const sTop = -0.8, sBot = TRACK + 0.25;
+    const T = { x: sTop * F.d.x, y: sTop * F.d.y }, B = { x: sBot * F.d.x, y: sBot * F.d.y };
+    const deep = B.y - 3;
+    p.poly([T, B, { x: B.x - 40, y: B.y }, { x: B.x - 40, y: deep }, { x: T.x, y: deep }].map(X), { fill: pal.grid, close: true, color: pal.ground, width: 1.2 });
+    const Ts = X(T), Bs = X(B), Gs = X({ x: B.x - 40, y: B.y });
+    p.line(Ts.x, Ts.y, Bs.x, Bs.y, { color: pal.ink, width: 2.4 });
+    p.line(Bs.x, Bs.y, Gs.x, Gs.y, { color: pal.ink, width: 2.4 });
+    for (let m = 0; m <= TRACK + 1e-9; m += 0.5) {
+      const a = X({ x: m * F.d.x, y: m * F.d.y });
+      const b = X({ x: m * F.d.x - 0.06 * F.n.x, y: m * F.d.y - 0.06 * F.n.y });
+      p.line(a.x, a.y, b.x, b.y, { color: pal.ground, width: 1.2 });
+      if (Math.abs(m - Math.round(m)) < 1e-9) {
+        const c = X({ x: m * F.d.x - 0.16 * F.n.x, y: m * F.d.y - 0.16 * F.n.y });
+        p.text(c.x, c.y, m + ' m', { size: 11, color: pal.muted, align: 'center', halo: false });
+      }
+    }
+    const S = (sv, off) => X({ x: sv * F.d.x + (off || 0) * F.n.x, y: sv * F.d.y + (off || 0) * F.n.y });
+
+    // 打滑：接觸點在斜面上拖出的紅色痕
+    if (slip && s > 1e-4) {
+      const a0 = S(0), a1 = S(s);
+      ctx.globalAlpha = 0.55;
+      p.line(a0.x, a0.y, a1.x, a1.y, { color: bad, width: 7, cap: 'butt' });
+      ctx.globalAlpha = 1;
+      for (let m = 0.05; m < s; m += 0.12) {
+        const b0 = S(m, 0.005), b1 = S(m + 0.06, -0.02);
+        p.line(b0.x, b0.y, b1.x, b1.y, { color: bad, width: 1.4 });
+      }
+    }
+    // 純滾動該落的位置（實心點）
+    const ds = 2 * Math.PI * R / N;
+    for (let m = 0; m * ds <= TRACK + 1e-9; m++) {
+      const a = S(m * ds);
+      p.circle(a.x, a.y, 3.2 * u, { fill: markColor(m), color: pal.bg, width: 1 });
+    }
+    // 實際落點（空心圈）：第 i 點在 φ = 2πi/N 時碰到斜面，s = (a/α)·φ
+    if (slip && res.alpha > 1e-9) {
+      const dsAct = res.a / res.alpha * 2 * Math.PI / N;
+      for (let m = 1; m * dsAct <= s + 1e-9 && m < 400; m++) {
+        const a = S(m * dsAct, -0.035);
+        p.circle(a.x, a.y, 5 * u, { color: markColor(m), width: 2 });
+      }
+    }
+    // 終點
+    const Fin = S(TRACK), Fin2 = S(TRACK, 2.4 * R);
+    p.line(Fin.x, Fin.y, Fin2.x, Fin2.y, { color: pal.warn, width: 1.6, dash: [4, 3] });
+
+    // 「如果純滾動」的虛線球（落後）
+    if (slip && state.ghost && state.t > 0) {
+      const sr = Math.min(TRACK, 0.5 * res.aRoll * state.t * state.t);
+      const cg = X(center(sr, F));
+      p.circle(cg.x, cg.y, Rpx, { color: pal.ok, width: 2, dash: [6, 5] });
+      p.text(cg.x, cg.y - Rpx - 12 * u, '如果純滾動會在這裡', { size: 12, weight: 700, color: pal.ok, align: 'center' });
+    }
+
+    // 紅點軌跡
+    if (s > 0.001) {
+      const psi0 = contactAngle(F), pts = [], n = 160;
+      for (let i = 0; i <= n; i++) {
+        const ti = state.t * i / n, ci = center(sAt(ti), F), ang = psi0 + phiAt(ti);
+        pts.push(X({ x: ci.x + R * Math.cos(ang), y: ci.y + R * Math.sin(ang) }));
+      }
+      p.poly(pts, { color: pal.warn, width: 1.4, dash: [5, 4] });
+    }
+
+    // 球
+    drawBall(p, { x: ox, y: oy }, Rpx, phi, F, markColor);
+
+    // 純滾動時的落地閃圈
+    const psi = contactAngle(F);
+    if (!slip) {
+      const mNear = Math.round(s / ds);
+      if (Math.abs(s - mNear * ds) / R < 0.12) { const Pc = S(s); p.circle(Pc.x, Pc.y, 11 * u, { color: markColor(mNear), width: 2.4 }); }
+    }
+
+    // 速度箭頭
+    const pts = [
+      { key: 'top', r: { x: R * F.n.x, y: R * F.n.y } },
+      { key: 'front', r: { x: R * F.d.x, y: R * F.d.y } },
+      { key: 'back', r: { x: -R * F.d.x, y: -R * F.d.y } },
+      { key: 'cm', r: { x: 0, y: 0 } },
+      { key: 'bot', r: { x: -R * F.n.x, y: -R * F.n.y } },
+    ];
+    pts.forEach((P) => {
+      const Ps = X({ x: C.x + P.r.x, y: C.y + P.r.y });
+      const vec = V(velocity(P.r, vDraw, wDraw, F));
+      const mag = Math.hypot(vec.x, vec.y);
+      const col = P.key === 'bot' ? (slip ? bad : pal.ok) : pal.c;
+      if (mag > 1) p.arrow(Ps.x, Ps.y, Ps.x + vec.x, Ps.y + vec.y, { color: col, width: P.key === 'bot' ? 4 : 3, head: P.key === 'bot' ? 13 : 9 });
+      p.circle(Ps.x, Ps.y, (P.key === 'bot' ? 5 : 4) * u, { fill: col, color: pal.bg, width: 1.2 });
+      let lab = '';
+      if (P.key === 'top') lab = 'v_cm + Rω';
+      if (P.key === 'cm') lab = 'v_cm';
+      if (P.key === 'bot') lab = slip ? 'v_接觸 = v_cm − Rω ≠ 0（滑）' : 'v_接觸 = 0';
+      if (!lab) return;
+      let lx, ly;
+      if (P.key === 'bot') { lx = Ps.x + Math.min(0, vec.x) - 8 * u; ly = Ps.y + 26 * u; p.text(lx, ly, lab, { size: 13, weight: 750, color: col, align: 'right' }); return; }
+      if (P.key === 'cm') { lx = Ps.x + vec.x * 0.55; ly = Ps.y + vec.y * 0.55 + 16 * u; }
+      else { lx = Ps.x + vec.x + (mag > 1 ? vec.x / mag * 30 * u : 0); ly = Ps.y + vec.y - 12 * u; }
+      p.text(lx, ly, lab, { size: 13, weight: 700, color: col, align: 'center' });
+    });
+
+    // 左上：狀態
+    const boxW = Math.min(p.w * 0.5, 380 * u);
+    p.roundRect(10 * u, 10 * u, boxW, 56 * u, 8 * u, { fill: pal.panel, color: pal.panelLine, width: 1 });
+    p.text(20 * u, 27 * u, slip ? '打滑 ✗　接觸點在斜面上滑' : '純滾動 ✓　接觸點不滑', { size: 15, weight: 750, color: slip ? bad : pal.ok, halo: false });
+    p.text(20 * u, 50 * u, 'μ = ' + UI.fmt(state.mu, 2) + (slip ? ' < ' : ' ≥ ') + 'μ_min = ' + UI.fmt(res.muMin, 3) + '　（β = ' + UI.fmt(state.beta, 2) + '）', { size: 14, weight: 650, color: pal.ink, halo: false });
+
+    // 右上：三種物體的 μ_min 長條
+    drawChart(p, res);
+
+    // 下方：v_cm 對 Rω
+    const yb = p.h - 40 * u;
+    p.roundRect(10 * u, yb - 16 * u, Math.min(p.w * 0.6, 440 * u), 32 * u, 8 * u, { fill: pal.panel, color: pal.panelLine, width: 1 });
+    p.text(20 * u, yb, 'v_cm = ' + UI.fmt(v, 2) + ' m/s', { size: 15, weight: 750, color: pal.c, halo: false });
+    p.text(165 * u, yb, 'Rω = ' + UI.fmt(w * R, 2) + ' m/s', { size: 15, weight: 750, color: pal.b, halo: false });
+    p.text(305 * u, yb, slip ? '差 ' + UI.fmt(v - w * R, 2) + ' → 在滑' : '相等 → 不滑', { size: 14, weight: 750, color: slip ? bad : pal.ok, halo: false });
+    const cap = slip ? '空心圈 = 彩色點實際碰到斜面的位置，比同色實心記號更遠：每碰一次就往前滑一段。紅色帶 = 擦過的痕。'
+      : '每個彩色點都剛好落在同色記號上，接觸點 v = 0。';
+    p.text(12 * u, p.h - 10 * u, cap, { size: 12, weight: 650, color: pal.ink2 });
+    if (state.norm) p.text(p.w - 12 * u, p.h - 40 * u, '箭頭：只看比例', { size: 11, color: pal.muted, align: 'right' });
+    if (state.t >= duration() - 1e-6) p.text(p.w - 12 * u, p.h - 60 * u, '到底了，按 ⏮ 重來', { size: 13, weight: 700, color: pal.warn, align: 'right' });
+
+    updatePanel(res, v, w);
+  }
+
+  function drawChart(p, res) {
+    const pal = p.pal, u = p.u;
+    const list = PRESETS.map((o) => ({ b: o.b, name: o.name }));
+    if (state.custom) list.push({ b: state.beta, name: '自訂' });
+    const W = (list.length * 58 + 70) * u, H = 150 * u;
+    const x0 = p.w - W - 10 * u, y0 = 10 * u;
+    p.roundRect(x0, y0, W, H, 8 * u, { fill: pal.panel, color: pal.panelLine, width: 1 });
+    p.text(x0 + 10 * u, y0 + 15 * u, 'μ_min（θ = ' + state.theta + '°）', { size: 12, weight: 700, color: pal.ink2, halo: false });
+    const top = Math.max(0.6, Math.tan(th()) * 1.05);
+    const by = y0 + H - 22 * u, bh = H - 54 * u;
+    const Y = (m) => by - Math.min(1, m / top) * bh;
+    list.forEach((o, i) => {
+      const mm = muMinOf(o.b), ok = state.mu >= mm - 1e-12;
+      const bx = x0 + (30 + i * 58) * u, bw = 30 * u;
+      const cur = Math.abs(o.b - state.beta) < 1e-9 && (o.name === '自訂') === state.custom;
+      p.ctx.globalAlpha = cur ? 1 : 0.55;
+      p.roundRect(bx, Y(mm), bw, by - Y(mm) + 0.01, 3 * u, { fill: ok ? pal.ok : pal.warn });
+      p.ctx.globalAlpha = 1;
+      p.text(bx + bw / 2, by + 11 * u, o.name + ' ' + UI.fmt(mm, 2), { size: 11, weight: cur ? 800 : 500, color: pal.ink, align: 'center', halo: false });
+    });
+    const ym = Y(state.mu);
+    p.line(x0 + 22 * u, ym, x0 + W - 8 * u, ym, { color: pal.a, width: 2, dash: [5, 3] });
+    p.text(x0 + W - 8 * u, ym - 8 * u, 'μ = ' + UI.fmt(state.mu, 2), { size: 11, weight: 700, color: pal.a, align: 'right' });
+  }
+
+  function drawBall(p, c, Rpx, phi, F, markColor) {
+    const pal = p.pal, u = p.u, ctx = p.ctx;
+    const psi = contactAngle(F);
+    const ring = Math.abs(state.beta - 1) < 1e-9 && !state.custom;
+    const sphere = Math.abs(state.beta - 0.4) < 1e-9 && !state.custom;
+    if (ring) {
+      p.circle(c.x, c.y, Rpx - 3 * u, { color: pal.cm, width: 6 });
+    } else if (sphere) {
+      const gr = ctx.createRadialGradient(c.x - Rpx * 0.35, c.y - Rpx * 0.35, Rpx * 0.1, c.x, c.y, Rpx);
+      gr.addColorStop(0, '#c4b5fd'); gr.addColorStop(1, pal.cm);
+      ctx.beginPath(); ctx.arc(c.x, c.y, Rpx, 0, 2 * Math.PI); ctx.fillStyle = gr; ctx.fill();
+      p.circle(c.x, c.y, Rpx, { color: pal.cm, width: 2 });
+    } else {
+      p.circle(c.x, c.y, Rpx, { fill: pal.cm, color: pal.cm, width: 2 });
+      if (state.custom) p.text(c.x + Rpx * 0.45, c.y + Rpx * 0.5, 'β=' + UI.fmt(state.beta, 2), { size: 12, weight: 700, color: '#fff', halo: false, align: 'center' });
+    }
+    const inner = ring ? Rpx - 6 * u : Rpx;
+    for (let i = 0; i < 2; i++) {
+      const a = psi + phi + i * Math.PI / 2;
+      const dx = Math.cos(a) * inner, dy = -Math.sin(a) * inner;
+      p.line(c.x - dx, c.y - dy, c.x + dx, c.y + dy, { color: ring ? pal.cm : 'rgba(255,255,255,0.75)', width: 1.4 });
+    }
+    const rm = ring ? Rpx - 3 * u : Rpx * 0.86;
+    for (let i = 0; i < N; i++) {
+      const a = psi - i * 2 * Math.PI / N + phi;
+      p.circle(c.x + rm * Math.cos(a), c.y - rm * Math.sin(a), (i === 0 ? 6 : 4.5) * u, { fill: markColor(i), color: pal.bg, width: 1.2 });
+    }
+  }
+
+  function updatePanel(r, v, w) {
+    const D = duration();
+    const scrub = document.getElementById('scrub');
+    if (document.activeElement !== scrub) scrub.value = String(Math.round(state.t / D * 1000));
+    document.getElementById('timeLab').textContent = 't = ' + UI.fmt(state.t, 2) + ' / ' + UI.fmt(D, 2) + ' s';
+    document.getElementById('btnPlay').textContent = state.playing ? '⏸' : '▶';
+    const badge = document.getElementById('badge');
+    badge.className = 'badge ' + (r.slip ? 'bad' : 'ok');
+    badge.textContent = r.slip ? '打滑 ✗' : '純滾動 ✓';
+    const F = UI.fmt;
+    const row = (k, val, f, cls) => '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + k + '</td><td>' + val + '</td></tr>' + (f ? '<tr><td class="f" colspan="2">' + f + '</td></tr>' : '');
+    document.getElementById('results').innerHTML = '<table class="ro"><tbody>' +
+      row('μ<sub>min</sub>', F(r.muMin, 3), '= β/(1+β)·tanθ', '') +
+      row('狀態', r.slip ? '打滑（μ &lt; μ<sub>min</sub>）' : '純滾動（μ ≥ μ<sub>min</sub>）', '', r.slip ? 'warn' : 'ok') +
+      row('需要的靜摩擦 f/Mg', F(r.fNeed, 3), '= β/(1+β)·sinθ；最多可給 μ cosθ = ' + F(r.fMax, 3), '') +
+      row('實際摩擦 f/Mg', F(r.fAct, 3), r.slip ? '動摩擦 μ cosθ（不夠）' : '靜摩擦，剛好給需要的量', '') +
+      row('a<sub>cm</sub>', F(r.a, 3) + ' m/s²', r.slip ? '= g(sinθ − μcosθ)；純滾動應為 ' + F(r.aRoll, 3) : '= g sinθ/(1+β)', '') +
+      row('a<sub>cm</sub> / g', F(r.a / g, 3), '', '') +
+      row('α（R = ' + R + ' m）', F(r.alpha, 2) + ' rad/s²', r.slip ? '= μg cosθ/(βR)；αR = ' + F(r.alpha * R, 3) + ' < a' : '= a/R；αR = a', '') +
+      row('K<sub>rot</sub>/K<sub>total</sub>', F(r.kRot, 3), r.slip ? '純滾動時是 β/(1+β) = ' + F(r.kRotRoll, 3) + '（打滑時轉得少）' : '= β/(1+β)', '') +
+      '</tbody></table>';
+    const tn = Math.tan(th());
+    document.getElementById('limits').innerHTML = '<table class="ro"><tbody>' +
+      '<tr><th></th><th>μ<sub>min</sub></th><th>a/g</th></tr>' +
+      '<tr><td>β → 0（像木塊，不用摩擦）</td><td>0</td><td>' + F(Math.sin(th()), 3) + '</td></tr>' +
+      '<tr><td>此刻 β = ' + F(r.b, 2) + '</td><td>' + F(r.muMin, 3) + '</td><td>' + F(r.aRoll / g, 3) + '</td></tr>' +
+      '<tr><td>β → ∞（轉不動，要 μ ≥ tanθ）</td><td>' + F(tn, 3) + '</td><td>0</td></tr>' +
+      '</tbody></table><p class="keyline">純滾動的 a/g = sinθ/(1+β)。β 越大，μ<sub>min</sub> 越接近 tanθ；μ ≥ tanθ 時任何物體都能純滾動。</p>';
+    document.getElementById('readout').innerHTML = '<table class="ro"><tbody>' +
+      '<tr><td>v<sub>cm</sub> ｜ Rω</td><td>' + F(v, 2) + ' ｜ ' + F(w * R, 2) + ' m/s</td></tr>' +
+      '<tr class="' + (r.slip ? 'warn' : 'ok') + '"><td>v<sub>接觸</sub> = v<sub>cm</sub> − Rω</td><td>' + F(v - w * R, 2) + ' m/s</td></tr>' +
+      '<tr><td>s（已走）</td><td>' + F(sAt(state.t), 2) + ' / ' + TRACK + ' m</td></tr>' +
+      '</tbody></table>';
+  }
+
+  // ---------- 控制 ----------
+  const betaEl = UI.bindRange('beta', (val) => { state.beta = val; state.custom = true; syncSeg(); restart(); });
+  function syncSeg() {
+    document.querySelectorAll('#betaSeg button').forEach((x) => {
+      const on = x.dataset.beta === 'custom' ? state.custom : (!state.custom && Math.abs(parseFloat(x.dataset.beta) - state.beta) < 1e-9);
+      x.setAttribute('aria-pressed', String(on));
+    });
+  }
+  function syncInputs() {
+    [['beta', state.beta, 2], ['mu', state.mu, 2], ['theta', state.theta, 0]].forEach(([id, val, d]) => {
+      document.getElementById(id).value = String(val);
+      document.querySelector('[data-for="' + id + '"]').textContent = UI.fmt(val, d);
+    });
+  }
+  function setBeta(b, custom) {
+    state.beta = b; state.custom = custom;
+    betaEl.value = String(b);
+    document.querySelector('[data-for="beta"]').textContent = UI.fmt(b, 2);
+    syncSeg(); restart();
+  }
+  document.getElementById('betaSeg').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.beta === 'custom') setBeta(state.beta, true);
+    else setBeta(parseFloat(b.dataset.beta), false);
+  });
+  UI.bindRange('mu', (val) => { state.mu = val; restart(); });
+  UI.bindRange('theta', (val) => { state.theta = val; restart(); });
+  ['norm', 'ghost'].forEach((id) => document.getElementById(id).addEventListener('change', (e) => { state[id] = e.target.checked; render(); }));
+  document.getElementById('speed').addEventListener('change', (e) => { state.speed = parseFloat(e.target.value); });
+  document.getElementById('btnPlay').addEventListener('click', toggle);
+  document.getElementById('btnReset').addEventListener('click', () => { pause(); seek(0); });
+  document.getElementById('btnBack').addEventListener('click', () => { pause(); seek(state.t - 0.02); });
+  document.getElementById('btnFwd').addEventListener('click', () => { pause(); seek(state.t + 0.02); });
+  document.getElementById('scrub').addEventListener('input', (e) => { pause(); seek(e.target.value / 1000 * duration()); });
+  document.getElementById('btnTheme').addEventListener('click', () => { UI.cycleTheme(); render(); });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (!document.documentElement.getAttribute('data-theme')) render(); });
+  UI.wirePanel(document.getElementById('btnPanel'), document.getElementById('app'));
+  addEventListener('keydown', (e) => {
+    const tag = document.activeElement && document.activeElement.tagName;
+    if (tag === 'INPUT' || tag === 'SELECT') return;
+    if (e.code === 'Space') { e.preventDefault(); toggle(); }
+    else if (e.code === 'Home') { pause(); seek(0); }
+    else if (e.key === 'p' || e.key === 'P') document.getElementById('btnPanel').click();
+  });
+
+  function selfCheck() {
+    const errors = [];
+    const saved = Object.assign({}, state);
+    const near = (a, b, tol) => Math.abs(a - b) < (tol || 1e-9);
+    state.theta = 30; const s30 = 0.5, c30 = Math.cos(Math.PI / 6), t30 = Math.tan(Math.PI / 6);
+    // 純滾動：球 μ = 0.3 > (2/7)tan30 ≈ 0.165
+    state.beta = 0.4; state.mu = 0.3;
+    if (!near(muMin(), 0.4 / 1.4 * t30)) errors.push('muMin');
+    if (slipping()) errors.push('should roll');
+    if (!near(accel(), g * s30 / 1.4)) errors.push('a roll');
+    const t1 = 0.7 * duration();
+    if (!near(vAt(t1) - wAt(t1) * R, 0)) errors.push('vcm != Rw');
+    if (!near(results().kRot, 0.4 / 1.4)) errors.push('Krot');
+    if (!near(results().fNeed, 0.4 / 1.4 * s30)) errors.push('f');
+    // 邊界 μ = μ_min 仍純滾動
+    state.mu = muMin(); if (slipping()) errors.push('boundary');
+    // 打滑：環 μ = 0.1 < 0.5 tan30 ≈ 0.289
+    state.beta = 1; state.mu = 0.1;
+    if (!slipping()) errors.push('should slip');
+    if (!near(accel(), g * (s30 - 0.1 * c30))) errors.push('a slip');
+    if (!near(alpha(), 0.1 * g * c30 / (1 * R))) errors.push('alpha slip');
+    const t2 = 0.5 * duration(), t3 = duration();
+    const gap2 = vAt(t2) - wAt(t2) * R, gap3 = vAt(t3) - wAt(t3) * R;
+    if (!(gap2 > 0 && gap3 > gap2)) errors.push('gap not growing');
+    if (!(accel() > aRoll())) errors.push('slip a should exceed roll a');
+    const F = frame(), bot = { x: -R * F.n.x, y: -R * F.n.y };
+    const vc = velocity(bot, vAt(t2), wAt(t2), F);
+    if (!near(vc.x * F.d.x + vc.y * F.d.y, gap2, 1e-9) || !(vc.x * F.d.x + vc.y * F.d.y > 0)) errors.push('contact dir');
+    // 極限：β→0 不需要摩擦
+    state.beta = 0; state.mu = 0; if (slipping() || !near(accel(), g * s30)) errors.push('beta0');
+    Object.assign(state, saved);
+    return UI.reportCheck(errors);
+  }
+
+  UI.typeset(document);
+  syncSeg();
+  UI.watchResize(document.getElementById('stage'), canvas, render);
+  const ok = selfCheck();
+  window.__sim = {
+    id: 'rolling-friction', ready: true, ok: ok, selfCheck: selfCheck,
+    seek: (t) => { pause(); seek(t); },
+    set: (patch) => { Object.assign(state, patch); syncInputs(); syncSeg(); pause(); render(); },
+    duration: duration, results: results,
+    snapshot: () => ({ t: state.t, s: sAt(state.t), v: vAt(state.t), w: wAt(state.t), slip: slipping() }),
+  };
+})();
+</script>
+</body>
+</html>

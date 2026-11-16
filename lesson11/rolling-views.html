@@ -11,12 +11,16 @@
 .vsec.on { border-left-color: var(--accent); }
 .vsec.off { opacity: 0.55; }
 label.chk { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); margin: 4px 0; cursor: pointer; }
+.tabs { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.tabs a { padding: 6px 12px; min-height: 34px; display: inline-flex; align-items: center; text-decoration: none; color: var(--ink-2); background: var(--surface-2); }
+.tabs a[aria-current="page"] { background: var(--accent); color: var(--accent-ink); font-weight: 650; }
 </style>
 </head>
 <body>
 <div class="app" id="app">
   <header class="bar">
     <div class="title"><a class="back" href="./">第11堂</a>　滾動＝平移＋轉動<small>v<sub>cm</sub> = Rω</small></div>
+    <nav class="tabs" aria-label="分頁"><a href="rolling-views.html" aria-current="page">三視圖</a><a href="rolling-friction.html">摩擦與純滾動</a></nav>
     <span class="seg" id="viewSeg">
       <button type="button" data-view="trans" aria-pressed="false">① 平移</button>
       <button type="button" data-view="rot" aria-pressed="false">② 轉動</button>
