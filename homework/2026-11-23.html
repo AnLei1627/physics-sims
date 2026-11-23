@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>AP Physics C 力學｜11/23 作業</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<link rel="stylesheet" href="hw2.css">
+</head>
+<body>
+
+<h1>AP Physics C 力學｜11/23 作業</h1>
+<p class="hw-subtitle">11/30（一）上課前完成，約 60–80 分鐘（可分兩天寫）</p>
+
+<p>這份是第 12 堂的 5 題，範圍是今天上過的力矩做功、萬有引力、星球內部的重力、重力位能和圓軌道。重點是把課堂上的推導自己完整寫一次。</p>
+
+<div class="hw-hint">
+<strong>寫法要求：</strong>Derive 第一行寫出你用的定律或定義；Justify 寫成完整句子。推導題可以直接打字，也可以寫在紙上拍照上傳。如果已經拍照傳到上課群組，這裡就不用重傳。
+</div>
+
+<div class="hw-hint">
+<strong>另外還有兩項之前的作業：</strong>① <a href="2026-11-09.html">11/9 網站作業</a>訂正後重新送出；② 第 11 堂講義例題 12(c)、13(b)(d)，寫在紙上拍照傳到上課群組。
+</div>
+
+<div class="hw-topbar">
+  <label for="hw-name">學生姓名</label>
+  <input type="text" id="hw-name" placeholder="請輸入姓名" autocomplete="off">
+  <span id="hw-saved-indicator"></span>
+</div>
+<p class="hw-mode-note" style="margin-top:-6px">作答會自動存在這台裝置上，關掉頁面再打開也還在。</p>
+
+<ul class="hw-toc">
+  <li><a href="#q1">第 1 題</a></li>
+  <li><a href="#q2">第 2 題</a></li>
+  <li><a href="#q3">第 3 題</a></li>
+  <li><a href="#q4">第 4 題</a></li>
+  <li><a href="#q5">第 5 題</a></li>
+  <li><a href="#hw-submit">送出</a></li>
+</ul>
+
+<div class="hw-card" id="q1">
+<h3>第 1 題　例題 16(d)：第 1 圈和第 2 圈的平均功率</h3>
+<p>（講義 p.2）飛輪的轉動慣量為 $I$，軸無摩擦，從靜止開始轉動。長 $\ell$ 的輕曲柄末端受大小固定為 $F$ 的力，力一直垂直於曲柄。</p>
+<div class="hw-q" data-qid="Q1-1" data-type="derive">
+  <div class="hw-prompt">(a) 用功能定理推導 $\omega(\theta)$，再寫出瞬時功率 $P(\theta)$。</div>
+</div>
+<div class="hw-q" data-qid="Q1-2" data-type="derive">
+  <div class="hw-prompt">(b) 從 $\mathrm dt=\dfrac{\mathrm d\theta}{\omega}$ 出發，用積分分別求第 1 圈的時間 $t_1$ 和第 2 圈的時間 $t_2$。</div>
+</div>
+<div class="hw-q" data-qid="Q1-3" data-type="derive">
+  <div class="hw-prompt">(c) 求第 2 圈與第 1 圈的平均功率比 $\bar P_2/\bar P_1$。</div>
+</div>
+<div class="hw-q" data-qid="Q1-4" data-type="text">
+  <div class="hw-prompt">(d) 兩圈做的功相同，為什麼平均功率不同？用一兩句話說明。</div>
+</div>
+</div>
+
+<div class="hw-card" id="q2">
+<h3>第 2 題　例題 17(c)：中垂線上哪裡的力最大</h3>
+<p>（講義 p.3）兩個質量 $M$ 固定在 $(\pm a,0)$，質量 $m$ 的小物體放在兩者的中垂線上、高度 $y>0$ 處。</p>
+<div class="hw-q" data-qid="Q2-1" data-type="derive">
+  <div class="hw-prompt">(a) 寫出合力的大小 $F_y(y)$，並說明水平分量為什麼抵消。</div>
+</div>
+<div class="hw-q" data-qid="Q2-2" data-type="derive">
+  <div class="hw-prompt">(b) 用微分求 $F_y$ 最大時的 $y$（用 $a$ 表示）。</div>
+</div>
+<div class="hw-q" data-qid="Q2-3" data-type="text">
+  <div class="hw-prompt">(c) 從 $y\to0$ 和 $y\to\infty$ 的行為說明：為什麼中間一定會有最大值？</div>
+</div>
+</div>
+
+<div class="hw-card" id="q3">
+<h3>第 3 題　例題 19(c)：重力變成表面一半的位置</h3>
+<p>（講義 p.4）均勻密度的星球，質量 $M$、半徑 $R$，表面的重力場為 $g_0$。</p>
+<div class="hw-q" data-qid="Q3-1" data-type="derive">
+  <div class="hw-prompt">(a) 分別寫出星球內部（$r&lt;R$）和外部（$r&gt;R$）的 $g(r)$，並說明內部為什麼只算半徑 $r$ 以內的質量。</div>
+</div>
+<div class="hw-q" data-qid="Q3-2" data-type="derive">
+  <div class="hw-prompt">(b) 求內部和外部各一個 $g=g_0/2$ 的位置，用 $R$ 表示。</div>
+</div>
+</div>
+
+<div class="hw-card" id="q4">
+<h3>第 4 題　例題 21(a)：自己推一次 Kepler 第三定律</h3>
+<p>（講義 p.6）質量 $m$ 的衛星以半徑 $r$ 繞質量 $M$ 的行星做圓周運動，$M\gg m$。</p>
+<div class="hw-q" data-qid="Q4-1" data-type="derive">
+  <div class="hw-prompt">(a) 從牛頓第二定律出發，推導軌道速率 $v$。</div>
+</div>
+<div class="hw-q" data-qid="Q4-2" data-type="derive">
+  <div class="hw-prompt">(b) 推導週期 $T$ 與 $r$ 的關係，寫出 $T^2=\;?$，所有常數都要保留。</div>
+</div>
+<div class="hw-q" data-qid="Q4-3" data-type="text">
+  <div class="hw-prompt">(c) 結果和衛星的質量 $m$ 有關嗎？從你的式子說明原因。</div>
+</div>
+</div>
+
+<div class="hw-card" id="q5">
+<h3>第 5 題　軌道比例與 $U$–$r$ 圖判讀</h3>
+<p><strong>(a)</strong>（講義 p.9 Q1）兩顆相同的衛星 A、B 繞同一顆行星做圓周運動，B 的軌道半徑是 A 的 4 倍。</p>
+<div class="hw-q" data-qid="Q5-1" data-type="mcq">
+  <div class="hw-prompt">速率比 $v_B/v_A$ 和週期比 $T_B/T_A$ 分別是：</div>
+  <div class="hw-options">
+    <div data-value="A">(A) $\tfrac12,\ 8$</div>
+    <div data-value="B">(B) $\tfrac14,\ 8$</div>
+    <div data-value="C">(C) $\tfrac12,\ 4$</div>
+    <div data-value="D">(D) $2,\ \tfrac18$</div>
+  </div>
+</div>
+<div class="hw-q" data-qid="Q5-2" data-type="text">
+  <div class="hw-prompt">用 $v$、$T$ 與 $r$ 的比例關係，一行說明你的選擇。</div>
+</div>
+<p><strong>(b)</strong>（講義 p.5 例題 20(c)）看你在 p.5 畫的 $U(r)$ 圖，回答下面的問題。物體只受重力。</p>
+<div class="hw-q" data-qid="Q5-3" data-type="mcq">
+  <div class="hw-prompt">重力的大小，在 $2R$ 處和在 $4R$ 處相比：</div>
+  <div class="hw-options">
+    <div data-value="A">(A) $2R$ 處較大</div>
+    <div data-value="B">(B) 一樣大</div>
+    <div data-value="C">(C) $4R$ 處較大</div>
+  </div>
+</div>
+<div class="hw-q" data-qid="Q5-4" data-type="text">
+  <div class="hw-prompt">用圖的<strong>斜率</strong>說明上一題的理由。</div>
+</div>
+<div class="hw-q" data-qid="Q5-5" data-type="mcq">
+  <div class="hw-prompt">物體從 $r=4R$ 移動到 $r=2R$，重力做的功是：</div>
+  <div class="hw-options">
+    <div data-value="A">(A) 正功</div>
+    <div data-value="B">(B) 零</div>
+    <div data-value="C">(C) 負功</div>
+  </div>
+</div>
+<div class="hw-q" data-qid="Q5-6" data-type="mcq">
+  <div class="hw-prompt">同一段過程，物體的動能：</div>
+  <div class="hw-options">
+    <div data-value="A">(A) 增加</div>
+    <div data-value="B">(B) 不變</div>
+    <div data-value="C">(C) 減少</div>
+  </div>
+</div>
+<div class="hw-q" data-qid="Q5-7" data-type="text">
+  <div class="hw-prompt">用 $\Delta U$ 和能量守恆，說明功的正負與動能的變化。</div>
+</div>
+</div>
+
+<div class="hw-submit-section" id="hw-submit">
+<h2>送出</h2>
+<p class="hw-hint">寫到一半可以按「暫存到雲端」；全部寫完按「正式送出」。照片會一起上傳。送出後會顯示「老師已收到」和回條編號；之後想修改可以再送，每一版都會保留。</p>
+<div class="hw-submit-row">
+  <button type="button" class="hw-draft-btn hw-btn hw-btn-secondary">☁️ 暫存到雲端</button>
+  <button type="button" class="hw-submit-btn hw-btn">正式送出</button>
+  <button type="button" class="hw-fallback-btn hw-btn hw-btn-secondary">顯示摘要（備用）</button>
+  <span class="hw-mode-note"></span>
+</div>
+<div class="hw-submit-result"></div>
+</div>
+
+<p><a href="../index.html">← 回到首頁</a></p>
+<footer class="hw-footer">題目僅供課程練習使用</footer>
+
+<script>
+window.HW_ID = "2026-11-23";
+// Google Apps Script Web App 的 /exec 網址（與 11/9 作業共用）
+window.HW_SUBMIT_ENDPOINT = "https://script.google.com/macros/s/AKfycbxGULVaq2fIUqSNY1HeWRH7FRf94tdr4d1lfi90WvDQ2wTQmcYCrAummLBiccWdLjdm/exec";
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<script defer src="hw2.js"></script>
+</body>
+</html>
