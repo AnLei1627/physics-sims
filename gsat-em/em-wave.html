@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>電磁波：E ⊥ B ⊥ v</title>
+<link rel="stylesheet" href="sim.css">
+</head>
+<body>
+<div class="app" id="app">
+  <header class="bar">
+    <div class="title"><a class="back" href="./">電磁感應</a>　電磁波<small>加速電荷才會生波；E ⊥ B ⊥ 傳播方向，不需要介質</small></div>
+    <span class="badge ok" id="badge">輻射電磁波</span>
+    <button type="button" class="btn" id="btnPanel">⚙ 收起參數</button>
+    <button type="button" class="btn icon" id="btnTheme" title="切換深色／淺色（T）">🌓</button>
+  </header>
+  <main class="stage" id="stage"><canvas id="cv" class="drag" aria-label="天線上的電荷上下振動，發出電場與磁場互相垂直的電磁波，可以拖曳旋轉 3D 視角"></canvas></main>
+  <div class="trans">
+    <button type="button" class="btn icon" id="btnView" title="回到預設視角（Home）">⟲</button>
+    <button type="button" class="btn icon primary" id="btnPlay" title="播放／暫停（空白鍵）">⏸</button>
+    <span class="hintline">在畫面上拖曳可以旋轉 3D 視角</span>
+  </div>
+  <aside class="panel">
+    <div class="panel-inner">
+      <section class="sec">
+        <h3>參數</h3>
+        <div class="param"><span class="lab">電荷的運動</span><span class="val"></span>
+          <span class="seg wide" id="modeSeg" style="grid-column:1/-1">
+            <button type="button" data-v="static" aria-pressed="false">靜止／等速</button>
+            <button type="button" data-v="accel" aria-pressed="true">加速振盪（天線）</button>
+          </span>
+        </div>
+        <div class="rowbtns">
+          <button type="button" class="btn" data-view="side">正面看（E 在紙面）</button>
+          <button type="button" class="btn" data-view="top">從上面看（B 在紙面）</button>
+          <button type="button" class="btn" data-view="persp">斜看 3D</button>
+        </div>
+      </section>
+      <section class="sec">
+        <h3>此刻</h3>
+        <p class="keyline" id="roNote"></p>
+      </section>
+      <section class="sec">
+        <h3>色碼</h3>
+        <div class="legend">
+          <span><i class="c-fe"></i>電場 E</span><span><i class="c-bo"></i>磁場 B</span><span><i class="c-ii"></i>傳播方向 v</span><span><i class="c-bi"></i>電荷</span>
+        </div>
+      </section>
+      <section class="sec">
+        <h3>重點：學測 4 句得分點</h3>
+        <ul class="notes">
+          <li>① 人物：<b>馬克士威</b>理論預測（波速＝光速），<b>赫茲</b>實驗證實。</li>
+          <li>② 本質：變動的電場產生變動的磁場、變動的磁場產生變動的電場，互相交替往前傳。</li>
+          <li>③ 產生條件：電荷要做<b>加速運動</b>（來回振盪、圓周運動都算）；靜止或等速（穩定直流電）不會發出電磁波。</li>
+          <li>④ 橫波：E ⊥ B ⊥ 傳播方向；<b>不需要介質</b>（選項寫「靠介質振動傳遞」直接刪）。</li>
+          <li>天線長度跟波長差不多數量級：收音機（無線電波，公尺級）天線長；手機（微波，公分級）天線藏在機身裡。</li>
+        </ul>
+      </section>
+      <details class="keys"><summary>快捷鍵</summary>
+        <ul><li><kbd>空白</kbd> 播放／暫停</li><li><kbd>Home</kbd> 回到預設視角</li><li><kbd>P</kbd> 收起參數</li><li><kbd>T</kbd> 深色／淺色</li></ul>
+      </details>
+    </div>
+  </aside>
+</div>
+<script src="sim-ui.js"></script>
+<script src="em-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  const UI = SimUI, E = EMUI;
+  const canvas = document.getElementById('cv');
+  const stage = document.getElementById('stage');
+  const $ = (id) => document.getElementById(id);
+  const W = 2.8;                       // 振盪角頻率（畫面用）
+  const VIEWS = { persp: [-0.58, 0.36], side: [0, 0], top: [0, 1.5] };
+  const S = { mode: 'accel', yaw: -0.58, pitch: 0.36, playing: true, time: 0, dragging: false, lx: 0, ly: 0 };
+  let last = 0;
+
+  // 座標：x 傳播方向、y 向上（E）、z 朝外（B）
+  function projector(P) {
+    const cy = Math.cos(S.yaw), sy = Math.sin(S.yaw), cp = Math.cos(S.pitch), sp = Math.sin(S.pitch);
+    const ox = P.w * 0.5, oy = P.h * 0.54, sc = Math.min(P.w * 0.34, P.h * 0.62);
+    return function (x, y, z, s) {
+      const x1 = x * cy - z * sy, z1 = x * sy + z * cy;
+      const y2 = y * cp - z1 * sp;
+      return { x: ox + x1 * (s || sc), y: oy - y2 * (s || sc) };
+    };
+  }
+
+  function step(dt) { if (S.playing) S.time += dt; }
+
+  function draw() {
+    const P = UI.beginFrame(canvas);
+    if (!P) return;
+    const C = E.colors(), pal = P.pal, u = P.u, w = P.w, h = P.h;
+    const pr = projector(P);
+    const acc = S.mode === 'accel';
+
+    // 傳播軸
+    const a0 = pr(-1.15, 0, 0), a1 = pr(1.25, 0, 0);
+    if (acc) P.arrow(a0.x, a0.y, a1.x, a1.y, { color: C.ii, width: 2.4, head: 11 });
+
+    // 天線與電荷
+    const t0 = pr(-1.05, 0.45, 0), t1 = pr(-1.05, -0.45, 0);
+    P.line(t0.x, t0.y, t1.x, t1.y, { color: pal.muted, width: 4 });
+    const qy = acc ? Math.sin(W * S.time) * 0.3 : 0;
+    const q = pr(-1.05, qy, 0);
+
+    if (!acc) {
+      // 靜止電荷：只有不變的電場（向外的電力線），不會往外傳
+      for (let k = 0; k < 12; k++) {
+        const a = k / 12 * Math.PI * 2;
+        const r0 = 14 * u, r1 = 46 * u;
+        P.line(q.x + r0 * Math.cos(a), q.y + r0 * Math.sin(a), q.x + r1 * Math.cos(a), q.y + r1 * Math.sin(a), { color: C.fe, width: 1.4, dash: [3, 3] });
+      }
+      P.text(w * 0.56, h * 0.2, '靜止／等速電荷（穩定直流電）→ 不會發出電磁波', { size: 15, weight: 700, color: C.bi, align: 'center' });
+      P.text(w * 0.56, h * 0.2 + 22 * u, '周圍只有不變的電場（等速時還有不變的磁場），沒有「變化」往外傳。', { size: 13, color: pal.ink2, align: 'center' });
+    } else {
+      const N = 64, ePts = [], bPts = [];
+      for (let i = 0; i <= N; i++) {
+        const s = i / N, x = -0.95 + s * 2.1;
+        const val = Math.sin(s * Math.PI * 4 - W * S.time) * 0.45;   // 往 +x 走的波；E、B 同相
+        const p0 = pr(x, 0, 0), pE = pr(x, val, 0), pB = pr(x, 0, val);
+        ePts.push(pE); bPts.push(pB);
+        if (i % 3 === 0) {
+          P.line(p0.x, p0.y, pE.x, pE.y, { color: C.fe, width: 1.6 });
+          P.line(p0.x, p0.y, pB.x, pB.y, { color: C.bo, width: 1.6 });
+        }
+      }
+      P.poly(ePts, { color: C.fe, width: 2.8 });
+      P.poly(bPts, { color: C.bo, width: 2.8 });
+      P.text(a1.x, a1.y + 20 * u, '傳播方向 v（= 光速 c）', { size: 13, weight: 700, color: C.ii, align: 'right', haloWidth: 6 });
+      P.text(16 * u, 22 * u, '━ 電場 E（沿天線方向振動）', { size: 13, weight: 700, color: C.fe });
+      P.text(16 * u, 42 * u, '━ 磁場 B（垂直 E 振動）', { size: 13, weight: 700, color: C.bo });
+      P.text(16 * u, 62 * u, 'E ⊥ B ⊥ v：橫波，不需要介質', { size: 13, weight: 700, color: C.ii });
+    }
+    P.circle(q.x, q.y, 9 * u, { fill: acc ? C.bi : pal.muted });
+    P.text(q.x, q.y, 'e⁻', { size: 11, weight: 700, color: '#ffffff', align: 'center', halo: false });
+    if (acc) P.text(q.x - 14 * u, q.y, '上下振盪', { size: 12, weight: 600, color: C.bi, align: 'right' });
+
+    // 座標小三軸
+    const o = { x: w - 64 * u, y: h - 74 * u }, L = 30 * u;
+    const base = pr(0, 0, 0, 1);
+    const ax = [[1, 0, 0, 'v', C.ii], [0, 1, 0, 'E', C.fe], [0, 0, 1, 'B', C.bo]];
+    ax.forEach((a) => {
+      const p = pr(a[0], a[1], a[2], 1);
+      const dx = (p.x - base.x) * L, dy = (p.y - base.y) * L;
+      P.arrow(o.x, o.y, o.x + dx, o.y + dy, { color: a[4], width: 2, head: 7 });
+      P.text(o.x + dx * 1.35, o.y + dy * 1.35, a[3], { size: 12, weight: 700, color: a[4], align: 'center' });
+    });
+    P.text(w - 14 * u, h - 12 * u, '拖曳旋轉視角', { size: 11, color: pal.muted, align: 'right' });
+  }
+
+  function updateText() {
+    const acc = S.mode === 'accel';
+    $('roNote').textContent = acc
+      ? '電荷在天線上來回振盪（一直在加速），變動的電場與磁場互相產生，往外傳成電磁波。E 沿天線方向（上下），B 垂直 E，兩者同相。'
+      : '電荷靜止或等速：電場（與磁場）都不隨時間變化，沒有東西往外傳，不會產生電磁波。';
+    $('badge').textContent = acc ? '輻射電磁波' : '不會生波';
+    $('badge').className = 'badge ' + (acc ? 'ok' : 'bad');
+  }
+
+  function tick(now) {
+    const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
+    last = now;
+    step(dt); draw();
+    requestAnimationFrame(tick);
+  }
+
+  // ---------- 控制 ----------
+  function writeHash() { E.writeHash({ p: S.mode === 'static' ? 'static' : '' }); }
+  const setModeSeg = E.bindSeg('modeSeg', (v) => { setMode(v); E.Bridge.changed(); });
+  function setMode(v) { S.mode = v === 'static' ? 'static' : 'accel'; setModeSeg(S.mode); updateText(); writeHash(); }
+  function setView(name) { const v = VIEWS[name] || VIEWS.persp; S.yaw = v[0]; S.pitch = v[1]; E.Bridge.changed(); }
+  function setPlaying(p) { S.playing = p; $('btnPlay').textContent = p ? '⏸' : '▶'; }
+
+  canvas.addEventListener('pointerdown', (e) => { S.dragging = true; S.lx = e.clientX; S.ly = e.clientY; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!S.dragging) return;
+    S.yaw += (e.clientX - S.lx) * 0.008;
+    S.pitch = Math.max(-1.5, Math.min(1.5, S.pitch + (e.clientY - S.ly) * 0.007));
+    S.lx = e.clientX; S.ly = e.clientY;
+  });
+  const endDrag = () => { if (S.dragging) { S.dragging = false; E.Bridge.changed(); } };
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+  document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
+  $('btnView').addEventListener('click', () => setView('persp'));
+  $('btnPlay').addEventListener('click', () => { setPlaying(!S.playing); E.Bridge.changed(); });
+  $('btnTheme').addEventListener('click', () => { UI.cycleTheme(); draw(); });
+  UI.wirePanel($('btnPanel'), $('app'));
+  E.wireCommonKeys(draw);
+  addEventListener('keydown', (e) => {
+    if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+    if (e.key === ' ') { e.preventDefault(); setPlaying(!S.playing); E.Bridge.changed(); }
+    else if (e.key === 'Home') { e.preventDefault(); setView('persp'); }
+  });
+
+  E.Bridge.register({
+    id: 'gsat-em/em-wave',
+    canvas: canvas,
+    getState: () => ({ mode: S.mode, yaw: +S.yaw.toFixed(3), pitch: +S.pitch.toFixed(3), playing: S.playing }),
+    setState: (s) => {
+      if (s.mode) setMode(s.mode);
+      if (typeof s.yaw === 'number') S.yaw = s.yaw;
+      if (typeof s.pitch === 'number') S.pitch = Math.max(-1.5, Math.min(1.5, s.pitch));
+      if (typeof s.playing === 'boolean') setPlaying(s.playing);
+    },
+    describe: () => S.mode === 'accel'
+      ? '天線上的電荷上下振盪，發出電磁波：電場 E 上下振動、磁場 B 垂直 E，兩者都垂直傳播方向。'
+      : '電荷靜止或等速運動，周圍場不隨時間變化，不會產生電磁波。',
+  });
+
+  // ---------- 自我檢查：E × B 指向傳播方向 ----------
+  (function selfCheck() {
+    const err = [];
+    const Ev = [0, 1, 0], Bv = [0, 0, 1];
+    const c = [Ev[1] * Bv[2] - Ev[2] * Bv[1], Ev[2] * Bv[0] - Ev[0] * Bv[2], Ev[0] * Bv[1] - Ev[1] * Bv[0]];
+    if (!(c[0] > 0 && c[1] === 0 && c[2] === 0)) err.push('E×B 不是 +x');
+    // 波往 +x 走：sin(kx − ωt) 的同一相位點，t 變大時 x 變大
+    const k = Math.PI * 4 / 2.1, x1 = (W * 0.5) / k, x0 = 0;
+    if (!(x1 > x0)) err.push('波不是往 +x 傳');
+    UI.reportCheck(err);
+  })();
+
+  const h0 = E.readHash();
+  if (h0.p === 'static') setMode('static'); else updateText();
+  UI.watchResize(stage, canvas, draw);
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

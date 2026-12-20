@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>悠遊卡與防盜鋁箔</title>
+<link rel="stylesheet" href="sim.css">
+<style>
+table.t3 { width: 100%; border-collapse: collapse; font-size: 13px; margin: 4px 0 6px; }
+table.t3 th, table.t3 td { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+table.t3 td:last-child, table.t3 th:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+table.t3 tr.on td { color: var(--accent); font-weight: 650; }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="bar">
+    <div class="title"><a class="back" href="./">電磁感應</a>　悠遊卡／防盜鋁箔<small>讀卡機的變動磁場穿過卡片線圈 → 感應電流供電</small></div>
+    <span class="badge ok" id="badge">發亮 100%</span>
+    <button type="button" class="btn" id="btnPanel">⚙ 收起參數</button>
+    <button type="button" class="btn icon" id="btnTheme" title="切換深色／淺色（T）">🌓</button>
+  </header>
+  <main class="stage" id="stage"><canvas id="cv" aria-label="讀卡機發出變動磁場，上方測試卡的 LED 依距離、角度與夾層材質決定會不會亮"></canvas></main>
+  <div class="trans">
+    <button type="button" class="btn icon primary" id="btnPlay" title="播放／暫停（空白鍵）">⏸</button>
+    <span class="hintline">每隔一下刷一次卡，LED 亮不亮照發亮機率</span>
+  </div>
+  <aside class="panel">
+    <div class="panel-inner">
+      <section class="sec">
+        <h3>參數</h3>
+        <div class="param"><span class="lab">夾層材質</span><span class="val"></span>
+          <span class="seg wide" id="matSeg" style="grid-column:1/-1">
+            <button type="button" data-v="none" aria-pressed="true">無</button>
+            <button type="button" data-v="plastic" aria-pressed="false">塑膠片</button>
+            <button type="button" data-v="foil" aria-pressed="false">鋁箔紙</button>
+          </span>
+        </div>
+        <div class="param"><span class="lab">卡片與讀卡機距離</span><span class="val"></span>
+          <span class="seg wide" id="distSeg" style="grid-column:1/-1">
+            <button type="button" data-v="1" aria-pressed="true">1 cm</button>
+            <button type="button" data-v="3" aria-pressed="false">3 cm</button>
+            <button type="button" data-v="5" aria-pressed="false">5 cm</button>
+          </span>
+        </div>
+        <div class="param"><span class="lab">卡片擺放</span><span class="val"></span>
+          <span class="seg wide" id="angSeg" style="grid-column:1/-1">
+            <button type="button" data-v="parallel" aria-pressed="true">平行機臺</button>
+            <button type="button" data-v="perp" aria-pressed="false">垂直機臺</button>
+          </span>
+        </div>
+      </section>
+      <section class="sec">
+        <h3>此刻</h3>
+        <div class="kv">
+          <div><small>LED 發亮機率</small><span class="big" id="roProb">100%</span></div>
+          <div><small>這一次刷卡</small><span class="big" id="roLed">亮</span></div>
+        </div>
+        <p class="keyline" id="roDesc"></p>
+      </section>
+      <section class="sec">
+        <h3>115-E4 表 3（夾層材質）</h3>
+        <table class="t3">
+          <tr><th>夾層</th><th>發亮機率</th></tr>
+          <tr data-mat="none"><td>無</td><td>100%</td></tr>
+          <tr data-mat="plastic"><td>塑膠片</td><td>100%</td></tr>
+          <tr data-mat="foil"><td>鋁箔紙</td><td>0%</td></tr>
+        </table>
+        <p class="keyline">距離（3 cm 60%、5 cm 10%）與垂直擺放是示意值，不是表 3 的數據。</p>
+      </section>
+      <section class="sec">
+        <h3>色碼</h3>
+        <div class="legend">
+          <span><i class="c-bo"></i>讀卡機的變動磁場</span><span><i class="c-bi"></i>鋁箔的渦電流</span><span><i class="c-ii"></i>LED 亮</span>
+        </div>
+      </section>
+      <section class="sec">
+        <h3>重點</h3>
+        <ul class="notes">
+          <li>讀卡機一直發出變動磁場；穿過卡片線圈的磁通量在變 → 感應電流 → 晶片有電可以工作（卡片沒有電池）。</li>
+          <li>穿過的磁力線越多越好：靠近讀卡機、卡片平面與讀卡機平行（磁力線垂直穿過）、線圈面積大。</li>
+          <li>卡片垂直擺：磁力線沿著卡面擦過去，Φ ≈ 0，啟動不了。</li>
+          <li>塑膠片不導電，不會產生渦電流，磁場直接穿過，沒有屏蔽效果。</li>
+          <li><b>防盜錢包用鋁箔紙</b>：鋁箔是導體，變動磁場在鋁箔裡產生抵抗磁場變化的渦電流，削弱穿過卡片的磁場 → 卡片線圈感應不到足夠電流。</li>
+        </ul>
+      </section>
+      <details class="keys"><summary>快捷鍵</summary>
+        <ul><li><kbd>空白</kbd> 播放／暫停</li><li><kbd>P</kbd> 收起參數</li><li><kbd>T</kbd> 深色／淺色</li></ul>
+      </details>
+    </div>
+  </aside>
+</div>
+<script src="sim-ui.js"></script>
+<script src="em-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  const UI = SimUI, E = EMUI;
+  const canvas = document.getElementById('cv');
+  const stage = document.getElementById('stage');
+  const $ = (id) => document.getElementById(id);
+  const TRIAL = 0.9;   // 每 0.9 秒刷一次
+  const MAT = { none: '無夾層', plastic: '塑膠片', foil: '鋁箔紙' };
+  const S = { mat: 'none', dist: 1, angle: 'parallel', playing: true, time: 0, since: 0 };   // since：換設定後重新計數
+  let last = 0;
+
+  /** 原本互動 Canvas 的機率表（照抄） */
+  function probOf(mat, dist, angle) {
+    let p = 100;
+    if (dist === 3) p = 60;
+    if (dist === 5) p = 10;
+    if (mat === 'foil') p = 0;
+    else if (angle === 'perp') p = 0;
+    return p;
+  }
+  function prob() { return probOf(S.mat, S.dist, S.angle); }
+  function descOf() {
+    if (S.mat === 'foil') return '鋁箔紙（導體）產生抵抗磁場變化的渦電流，穿過卡片的磁場被削弱，啟動不了。';
+    if (S.angle === 'perp') return '卡片垂直擺放，磁力線沿卡面擦過去（Φ ≈ 0），啟動不了。';
+    let d = S.dist === 1 ? '距離近，磁力線又密又垂直穿過，晶片順利啟動。'
+      : (S.dist === 3 ? '距離拉遠，穿過卡片的磁力線變少，有時啟動不了（示意 60%）。' : '距離太遠，幾乎感應不到（示意 10%）。');
+    if (S.mat === 'plastic') d = '塑膠片不導電，沒有渦電流、沒有屏蔽效果。' + d;
+    return d;
+  }
+  // 決定性的「隨機」：每台裝置同一次刷卡結果一樣
+  function rnd(n) { const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); }
+  function trialIndex() { return Math.floor(S.time / TRIAL); }
+  function litAt(n) { return rnd(n) < prob() / 100; }
+
+  function step(dt) { if (S.playing) S.time += dt; }
+
+  function draw() {
+    const P = UI.beginFrame(canvas);
+    if (!P) return;
+    const C = E.colors(), pal = P.pal, u = P.u, w = P.w, h = P.h;
+    const cx = w / 2, readerY = 0.84 * h;
+    const gap = { 1: 0.17, 3: 0.37, 5: 0.57 }[S.dist] * h;
+    const cardY = readerY - gap;
+    const layerY = readerY - gap * 0.48;
+    const osc = Math.sin(S.time * 3.5);
+    const foil = S.mat === 'foil';
+    const topY = 0.07 * h;
+    // 磁力線：往上散開（越遠越稀）
+    for (let i = -4; i <= 4; i++) {
+      const pts = [];
+      const endY = foil ? layerY - 6 * u : topY;
+      for (let k = 0; k <= 20; k++) {
+        const y = readerY - k / 20 * (readerY - endY);
+        const spread = 1 + 2.2 * (readerY - y) / h;
+        pts.push({ x: cx + i * 22 * u * spread, y: y });
+      }
+      P.ctx.globalAlpha = 0.75;
+      P.poly(pts, { color: C.bo, width: 2 });
+      // 鋁箔上方：只剩很弱的殘餘磁場（虛線）
+      if (foil) {
+        const pts2 = [];
+        for (let k = 0; k <= 10; k++) {
+          const y = layerY - 6 * u - k / 10 * (layerY - 6 * u - topY);
+          const spread = 1 + 2.2 * (readerY - y) / h;
+          pts2.push({ x: cx + i * 22 * u * spread, y: y });
+        }
+        if (i % 2 === 0) { P.ctx.globalAlpha = 0.25; P.poly(pts2, { color: C.bo, width: 1.4, dash: [4, 6] }); }
+      }
+      P.ctx.globalAlpha = 1;
+      if (Math.abs(i) % 2 === 1) {
+        const ay = readerY - 0.22 * gap;
+        const sp = 1 + 2.2 * (readerY - ay) / h, ax = cx + i * 22 * u * sp, d = (osc >= 0 ? -1 : 1) * 10 * u;
+        P.arrow(ax, ay - d, ax, ay + d, { color: C.bo, width: 2.2, head: 8 });
+      }
+    }
+
+    // 讀卡機
+    P.roundRect(cx - 0.2 * w, readerY, 0.4 * w, 28 * u, 6, { fill: '#334155' });
+    P.text(cx, readerY + 14 * u, '讀卡機（持續發出變動磁場）', { size: 12, weight: 650, color: '#e2e8f0', align: 'center', halo: false });
+
+    // 夾層
+    if (S.mat !== 'none') {
+      const lw = 0.38 * w;
+      P.roundRect(cx - lw / 2, layerY - 6 * u, lw, 12 * u, 2, { fill: foil ? '#cbd5e1' : 'rgba(147,197,253,0.35)', color: foil ? C.bi : C.bo, width: 1.8 });
+      if (foil) {   // 鋁箔裡的渦電流
+        const ex = cx, ey = layerY, rx = lw * 0.3, ry = 5 * u;
+        P.ctx.beginPath(); P.ctx.ellipse(ex, ey, rx, ry, 0, 0, Math.PI * 2);
+        P.ctx.strokeStyle = C.bi; P.ctx.lineWidth = 2 * u; P.ctx.stroke();
+      }
+      P.text(cx + lw / 2 + 10 * u, layerY, foil ? '鋁箔：渦電流抵抗變化 → 磁場被削弱' : '塑膠片：不導電，磁場直接穿過',
+        { size: 12, weight: 650, color: foil ? C.bi : C.bo });
+    }
+
+    // 卡片
+    const n = trialIndex(), lit = litAt(n);
+    const phase = (S.time / TRIAL) % 1;
+    const glow = lit ? (phase < 0.75 ? 1 : 1 - (phase - 0.75) / 0.25) : 0;
+    P.ctx.save();
+    P.ctx.translate(cx, cardY);
+    if (S.angle === 'perp') P.ctx.rotate(Math.PI / 2);
+    const cw = 0.26 * w, ch = 30 * u;
+    P.roundRect(-cw / 2, -ch / 2, cw, ch, 6, { fill: '#1e293b', color: lit ? C.ii : '#64748b', width: 2.5 });
+    P.text(-cw * 0.08, 0, '測試卡＋LED', { size: 12, weight: 650, color: '#e2e8f0', align: 'center', halo: false });
+    if (glow > 0) P.circle(cw * 0.36, 0, 15 * u, { fill: 'rgba(52,211,153,' + (0.35 * glow) + ')' });
+    P.circle(cw * 0.36, 0, 7 * u, { fill: glow > 0 ? C.ii : '#475569' });
+    P.ctx.restore();
+    if (S.angle === 'perp') P.text(cx + 30 * u, cardY - 0.11 * w, '卡面和磁力線平行：Φ ≈ 0', { size: 12, weight: 650, color: C.fm });
+
+    // 最近 10 次
+    const bx = 14 * u, by = 14 * u;
+    P.roundRect(bx, by, 250 * u, 44 * u, 6, { fill: pal.panel, color: pal.panelLine, width: 1 });
+    P.text(bx + 8 * u, by + 12 * u, '最近 10 次刷卡', { size: 11, weight: 650, color: pal.ink2 });
+    let on = 0, tot = 0;
+    for (let k = 0; k < 10; k++) {
+      const idx = n - 9 + k, x = bx + 16 * u + k * 23 * u, y = by + 31 * u;
+      if (idx < S.since) { P.line(x - 5 * u, y, x + 5 * u, y, { color: pal.grid2, width: 1.4 }); continue; }   // 還沒刷到
+      const l = litAt(idx);
+      tot++; if (l) on++;
+      P.circle(x, y, 7 * u, l ? { fill: C.ii } : { color: pal.muted, width: 1.4 });
+    }
+    P.text(bx + 242 * u, by + 12 * u, on + ' / ' + tot + ' 亮', { size: 11, weight: 650, color: pal.ink2, align: 'right' });
+
+    P.text(cx - 0.2 * w - 10 * u, (readerY + cardY) / 2, S.dist + ' cm', { size: 13, weight: 700, color: pal.ink2, align: 'right' });
+    P.line(cx - 0.2 * w - 4 * u, readerY, cx - 0.2 * w - 4 * u, cardY, { color: pal.muted, width: 1.2, dash: [3, 4] });
+  }
+
+  let lastTrial = -1;
+  function readouts() {
+    const n = trialIndex();
+    if (n === lastTrial) return;
+    lastTrial = n;
+    $('roLed').textContent = litAt(n) ? '亮' : '不亮';
+  }
+  function updateText() {
+    const p = prob();
+    $('roProb').textContent = p + '%';
+    $('roDesc').textContent = descOf();
+    $('badge').textContent = '發亮 ' + p + '%';
+    $('badge').className = 'badge ' + (p === 100 ? 'ok' : (p === 0 ? 'bad' : 'info'));
+    document.querySelectorAll('table.t3 tr[data-mat]').forEach((tr) => tr.classList.toggle('on', tr.dataset.mat === S.mat));
+    lastTrial = -1;
+    S.since = trialIndex();
+  }
+
+  function tick(now) {
+    const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
+    last = now;
+    step(dt); draw(); readouts();
+    requestAnimationFrame(tick);
+  }
+
+  // ---------- 控制 ----------
+  function writeHash() { E.writeHash({ mat: S.mat, d: S.dist, a: S.angle }); }
+  const setMatSeg = E.bindSeg('matSeg', (v) => { setMat(v); E.Bridge.changed(); });
+  const setDistSeg = E.bindSeg('distSeg', (v) => { setDist(+v); E.Bridge.changed(); });
+  const setAngSeg = E.bindSeg('angSeg', (v) => { setAngle(v); E.Bridge.changed(); });
+  function setMat(v) { S.mat = MAT[v] ? v : 'none'; setMatSeg(S.mat); updateText(); writeHash(); }
+  function setDist(v) { S.dist = [1, 3, 5].indexOf(v) >= 0 ? v : 1; setDistSeg(S.dist); updateText(); writeHash(); }
+  function setAngle(v) { S.angle = v === 'perp' ? 'perp' : 'parallel'; setAngSeg(S.angle); updateText(); writeHash(); }
+  function setPlaying(p) { S.playing = p; $('btnPlay').textContent = p ? '⏸' : '▶'; }
+  $('btnPlay').addEventListener('click', () => { setPlaying(!S.playing); E.Bridge.changed(); });
+  $('btnTheme').addEventListener('click', () => { UI.cycleTheme(); draw(); });
+  UI.wirePanel($('btnPanel'), $('app'));
+  E.wireCommonKeys(draw);
+  addEventListener('keydown', (e) => {
+    if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+    if (e.key === ' ') { e.preventDefault(); setPlaying(!S.playing); E.Bridge.changed(); }
+  });
+
+  E.Bridge.register({
+    id: 'gsat-em/rfid',
+    canvas: canvas,
+    getState: () => ({ mat: S.mat, dist: S.dist, angle: S.angle, playing: S.playing }),
+    setState: (s) => {
+      if (s.mat) setMat(s.mat);
+      if (typeof s.dist === 'number') setDist(s.dist);
+      if (s.angle) setAngle(s.angle);
+      if (typeof s.playing === 'boolean') setPlaying(s.playing);
+    },
+    describe: () => '悠遊卡測試：' + MAT[S.mat] + '、距離 ' + S.dist + ' cm、卡片' + (S.angle === 'perp' ? '垂直' : '平行') +
+      '讀卡機，LED 發亮機率 ' + prob() + '%。',
+  });
+
+  // ---------- 自我檢查（機率表照原本） ----------
+  (function selfCheck() {
+    const err = [];
+    const want = [['none', 1, 'parallel', 100], ['none', 3, 'parallel', 60], ['none', 5, 'parallel', 10],
+      ['plastic', 1, 'parallel', 100], ['plastic', 3, 'parallel', 60], ['foil', 1, 'parallel', 0],
+      ['none', 1, 'perp', 0], ['foil', 5, 'perp', 0]];
+    want.forEach((r) => { if (probOf(r[0], r[1], r[2]) !== r[3]) err.push(r.join('/') + ' 機率錯'); });
+    UI.reportCheck(err);
+  })();
+
+  const h0 = E.readHash();
+  if (h0.mat) setMat(h0.mat);
+  if (h0.d) setDist(+h0.d);
+  if (h0.a) setAngle(h0.a);
+  updateText();
+  UI.watchResize(stage, canvas, draw);
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

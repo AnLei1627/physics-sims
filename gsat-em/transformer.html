@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>變壓器：V₂ / V₁ = N₂ / N₁</title>
+<link rel="stylesheet" href="sim.css">
+</head>
+<body>
+<div class="app" id="app">
+  <header class="bar">
+    <div class="title"><a class="back" href="./">電磁感應</a>　變壓器<small>V₂ / V₁ = N₂ / N₁，只對交流電有用</small></div>
+    <span class="badge ok" id="badge">V₂ = 220 V</span>
+    <button type="button" class="btn" id="btnPanel">⚙ 收起參數</button>
+    <button type="button" class="btn icon" id="btnTheme" title="切換深色／淺色（T）">🌓</button>
+  </header>
+  <main class="stage" id="stage"><canvas id="cv" aria-label="軟鐵心兩邊各繞主線圈與副線圈，下方畫輸入與輸出電壓隨時間變化"></canvas></main>
+  <div class="trans">
+    <button type="button" class="btn icon primary" id="btnPlay" title="播放／暫停（空白鍵）">⏸</button>
+    <span class="hintline">拉匝數、切換 AC／DC，看下方 V₁、V₂ 的波形</span>
+  </div>
+  <aside class="panel">
+    <div class="panel-inner">
+      <section class="sec">
+        <h3>參數</h3>
+        <div class="param"><span class="lab">輸入電源（110 V）</span><span class="val"></span>
+          <span class="seg wide" id="pwrSeg" style="grid-column:1/-1">
+            <button type="button" data-v="AC" aria-pressed="true">交流電 AC</button>
+            <button type="button" data-v="DC" aria-pressed="false">直流電 DC</button>
+          </span>
+        </div>
+        <div class="param">
+          <span class="lab">主線圈匝數 N₁</span>
+          <span class="val"><span data-for="n1">4</span> 圈</span>
+          <input id="n1" type="range" min="2" max="10" step="1" value="4" aria-label="主線圈匝數">
+        </div>
+        <div class="param">
+          <span class="lab">副線圈匝數 N₂</span>
+          <span class="val"><span data-for="n2">8</span> 圈</span>
+          <input id="n2" type="range" min="2" max="12" step="1" value="8" aria-label="副線圈匝數">
+        </div>
+      </section>
+      <section class="sec">
+        <h3>此刻</h3>
+        <div class="kv">
+          <div><small>輸入 V₁</small><span class="big" id="roV1">110 V</span></div>
+          <div><small>輸出 V₂</small><span class="big" id="roV2">220 V</span></div>
+        </div>
+        <p class="keyline" id="roNote"></p>
+      </section>
+      <section class="sec">
+        <h3>色碼</h3>
+        <div class="legend">
+          <span><i class="c-bo"></i>鐵心裡的磁通量</span><span><i class="c-fe"></i>主線圈／V₁</span><span><i class="c-ii"></i>副線圈／V₂</span>
+        </div>
+      </section>
+      <section class="sec">
+        <h3>重點</h3>
+        <ul class="notes">
+          <li>軟鐵心把主線圈的磁力線幾乎全部導到副線圈：兩邊<b>每一圈</b>的磁通量變化都一樣。</li>
+          <li>每一圈各自感應出相同的電壓，圈數越多＝串聯越多顆電池 → V₂ / V₁ = N₂ / N₁。</li>
+          <li>直流電：磁通量固定不變，副線圈沒有「變化」可感應，V₂ = 0。所以變壓器只能用交流電。</li>
+          <li>為什麼輸電用交流電：長距離輸電要升高電壓減少損耗，交流電只要一個鐵心＋兩組線圈就能升壓、降壓。</li>
+          <li>這裡是理想變壓器：不計漏磁與損耗，輸入功率＝輸出功率（電壓升高時電流變小）。</li>
+        </ul>
+      </section>
+      <details class="keys"><summary>快捷鍵</summary>
+        <ul><li><kbd>空白</kbd> 播放／暫停</li><li><kbd>P</kbd> 收起參數</li><li><kbd>T</kbd> 深色／淺色</li></ul>
+      </details>
+    </div>
+  </aside>
+</div>
+<script src="sim-ui.js"></script>
+<script src="em-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  const UI = SimUI, E = EMUI;
+  const canvas = document.getElementById('cv');
+  const stage = document.getElementById('stage');
+  const $ = (id) => document.getElementById(id);
+  const V1 = 110, W = 3;   // 輸入電壓、畫面用角頻率
+  const S = { power: 'AC', n1: 4, n2: 8, playing: true, time: 0 };
+  let last = 0;
+
+  function v2Amp(power, n1, n2) { return power === 'AC' ? V1 * n2 / n1 : 0; }
+  function v1At(t) { return S.power === 'AC' ? V1 * Math.sin(W * t) : V1; }
+  function v2At(t) { return S.power === 'AC' ? v2Amp('AC', S.n1, S.n2) * Math.sin(W * t) : 0; }
+  function phiAt(t) { return S.power === 'AC' ? -Math.cos(W * t) : 1; }   // V ∝ dΦ/dt，所以 Φ 落後 90°
+
+  function step(dt) { if (S.playing) S.time += dt; }
+
+  function rectPerim(x, y, w, h, s) {
+    const p = 2 * (w + h), d = s * p;
+    if (d < w) return { x: x + d, y: y };
+    if (d < w + h) return { x: x + w, y: y + (d - w) };
+    if (d < 2 * w + h) return { x: x + w - (d - w - h), y: y + h };
+    return { x: x, y: y + h - (d - 2 * w - h) };
+  }
+
+  function coil(P, x, yTop, yBot, n, color) {
+    const u = P.u;
+    for (let i = 0; i < n; i++) {
+      const y = yTop + (n === 1 ? 0.5 : i / (n - 1)) * (yBot - yTop);
+      P.line(x - 24 * u, y - 4 * u, x + 24 * u, y + 4 * u, { color: color, width: 4.5 });
+    }
+  }
+
+  function draw() {
+    const P = UI.beginFrame(canvas);
+    if (!P) return;
+    const C = E.colors(), pal = P.pal, u = P.u, w = P.w, h = P.h;
+    const ac = S.power === 'AC';
+    // 鐵心
+    const bw = Math.min(0.46 * w, 440 * u), bh = 0.36 * h;
+    const x0 = w / 2 - bw / 2, y0 = 0.10 * h;
+    P.ctx.lineJoin = 'round';
+    P.roundRect(x0, y0, bw, bh, 2, { color: pal.ground, width: 28 });
+    P.text(w / 2, y0 + bh / 2, '軟鐵心（把磁力線鎖在裡面）', { size: 13, weight: 600, color: pal.ink2, align: 'center' });
+    // 磁通量點：沿鐵心來回（AC）或靜止（DC）
+    const phi = phiAt(S.time);
+    for (let i = 0; i < 12; i++) {
+      const s = ((i / 12) + (ac ? phi * 0.06 : 0) + 1) % 1;
+      const pt = rectPerim(x0, y0, bw, bh, s);
+      P.circle(pt.x, pt.y, 4 * u, { fill: ac ? C.bo : pal.muted });
+    }
+    // 線圈
+    coil(P, x0, y0 + 14 * u, y0 + bh - 14 * u, S.n1, C.fe);
+    coil(P, x0 + bw, y0 + 14 * u, y0 + bh - 14 * u, S.n2, ac ? C.ii : pal.muted);
+    P.text(x0, y0 - 24 * u, '主線圈 N₁ = ' + S.n1, { size: 13, weight: 700, color: C.fe, align: 'center' });
+    P.text(x0 + bw, y0 - 24 * u, '副線圈 N₂ = ' + S.n2, { size: 13, weight: 700, color: ac ? C.ii : pal.muted, align: 'center' });
+    P.text(x0 - 40 * u, y0 + bh / 2, 'V₁', { size: 15, weight: 700, color: C.fe, align: 'right' });
+    P.text(x0 + bw + 40 * u, y0 + bh / 2, 'V₂', { size: 15, weight: 700, color: ac ? C.ii : pal.muted, align: 'left' });
+
+    // 波形
+    const gx = 0.08 * w, gw = 0.84 * w, gy = 0.58 * h, gh = 0.38 * h;
+    P.roundRect(gx, gy, gw, gh, 6, { fill: pal.panel, color: pal.panelLine, width: 1 });
+    const mid = gy + gh / 2 + 6 * u, amp = gh * 0.34;
+    const vmax = Math.max(V1, v2Amp('AC', S.n1, S.n2));
+    P.line(gx + 8 * u, mid, gx + gw - 8 * u, mid, { color: pal.grid2, width: 1 });
+    const N = 160, span = 4.2;   // 畫最近 span 秒
+    const p1 = [], p2 = [];
+    for (let i = 0; i <= N; i++) {
+      const t = S.time - span + i / N * span;
+      const x = gx + 8 * u + i / N * (gw - 16 * u);
+      p1.push({ x: x, y: mid - v1At(t) / vmax * amp });
+      p2.push({ x: x, y: mid - v2At(t) / vmax * amp });
+    }
+    P.poly(p2, { color: C.ii, width: 2.6 });
+    P.poly(p1, { color: C.fe, width: 2.2 });
+    P.text(gx + 10 * u, gy + 12 * u, '━ V₁ 輸入 ' + V1 + ' V' + (ac ? '（交流）' : '（直流，固定）'), { size: 12, weight: 650, color: C.fe });
+    const v2t = ac ? '━ V₂ 輸出 ' + Math.round(v2Amp('AC', S.n1, S.n2)) + ' V' : '━ V₂ = 0（磁通量不變，沒有感應）';
+    P.text(gx + gw - 10 * u, gy + 12 * u, v2t, { size: 12, weight: 650, color: C.ii, align: 'right' });
+    P.text(gx + gw - 10 * u, gy + gh - 10 * u, '同一個縱軸比例', { size: 11, color: pal.muted, align: 'right' });
+  }
+
+  function updateText() {
+    const ac = S.power === 'AC', v2 = v2Amp(S.power, S.n1, S.n2);
+    $('roV1').textContent = V1 + ' V';
+    $('roV2').textContent = ac ? Math.round(v2) + ' V' : '0 V';
+    let note, badge, cls;
+    if (!ac) { note = '直流電：鐵心裡的磁通量固定，副線圈沒有變化可感應，V₂ = 0。'; badge = 'DC 無法變壓'; cls = 'bad'; }
+    else if (S.n2 > S.n1) { note = 'N₂ > N₁：升壓。V₂ = 110 × ' + S.n2 + ' / ' + S.n1 + ' = ' + Math.round(v2) + ' V。'; badge = '升壓 V₂ = ' + Math.round(v2) + ' V'; cls = 'ok'; }
+    else if (S.n2 < S.n1) { note = 'N₂ < N₁：降壓。V₂ = 110 × ' + S.n2 + ' / ' + S.n1 + ' = ' + Math.round(v2) + ' V。'; badge = '降壓 V₂ = ' + Math.round(v2) + ' V'; cls = 'ok'; }
+    else { note = 'N₂ = N₁：電壓不變（只做隔離）。'; badge = 'V₂ = 110 V'; cls = 'info'; }
+    $('roNote').textContent = note;
+    $('roNote').className = 'keyline' + (ac ? '' : ' warn');
+    $('badge').textContent = badge;
+    $('badge').className = 'badge ' + cls;
+  }
+
+  function tick(now) {
+    const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
+    last = now;
+    step(dt); draw();
+    requestAnimationFrame(tick);
+  }
+
+  // ---------- 控制 ----------
+  function writeHash() { E.writeHash({ p: S.power.toLowerCase(), n1: S.n1, n2: S.n2 }); }
+  const setPwr = E.bindSeg('pwrSeg', (v) => { setPower(v); E.Bridge.changed(); });
+  function setPower(v) { S.power = v === 'DC' ? 'DC' : 'AC'; setPwr(S.power); updateText(); writeHash(); }
+  function setN(id, v) {
+    const el = $(id);
+    v = Math.max(+el.min, Math.min(+el.max, Math.round(v)));
+    S[id] = v; el.value = v;
+    document.querySelector('[data-for="' + id + '"]').textContent = v;
+    updateText(); writeHash();
+  }
+  function setPlaying(p) { S.playing = p; $('btnPlay').textContent = p ? '⏸' : '▶'; }
+  UI.bindRange('n1', (v) => { setN('n1', v); E.Bridge.changed(); });
+  UI.bindRange('n2', (v) => { setN('n2', v); E.Bridge.changed(); });
+  $('btnPlay').addEventListener('click', () => { setPlaying(!S.playing); E.Bridge.changed(); });
+  $('btnTheme').addEventListener('click', () => { UI.cycleTheme(); draw(); });
+  UI.wirePanel($('btnPanel'), $('app'));
+  E.wireCommonKeys(draw);
+  addEventListener('keydown', (e) => {
+    if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+    if (e.key === ' ') { e.preventDefault(); setPlaying(!S.playing); E.Bridge.changed(); }
+  });
+
+  E.Bridge.register({
+    id: 'gsat-em/transformer',
+    canvas: canvas,
+    getState: () => ({ power: S.power, n1: S.n1, n2: S.n2, playing: S.playing }),
+    setState: (s) => {
+      if (s.power) setPower(s.power);
+      if (typeof s.n1 === 'number') setN('n1', s.n1);
+      if (typeof s.n2 === 'number') setN('n2', s.n2);
+      if (typeof s.playing === 'boolean') setPlaying(s.playing);
+    },
+    describe: () => '變壓器：輸入 ' + (S.power === 'AC' ? '交流' : '直流') + ' 110 V，N₁ = ' + S.n1 + '、N₂ = ' + S.n2 +
+      '，輸出 V₂ = ' + Math.round(v2Amp(S.power, S.n1, S.n2)) + ' V' + (S.power === 'AC' ? '。' : '（直流無法變壓）。'),
+  });
+
+  // ---------- 自我檢查 ----------
+  (function selfCheck() {
+    const err = [];
+    if (v2Amp('AC', 4, 8) !== 220) err.push('4→8 圈應該 220 V');
+    if (v2Amp('AC', 10, 2) !== 22) err.push('10→2 圈應該 22 V');
+    if (v2Amp('DC', 4, 8) !== 0) err.push('DC 應該 0 V');
+    // V ∝ dΦ/dt：Φ = −cos(ωt) → dΦ/dt ∝ sin(ωt)，跟 V₁ 同相
+    const t = 0.37, d = (-Math.cos(W * (t + 1e-4)) + Math.cos(W * (t - 1e-4))) / 2e-4;
+    if (Math.abs(d / W - Math.sin(W * t)) > 1e-3) err.push('Φ 與 V 相位不對');
+    UI.reportCheck(err);
+  })();
+
+  const h0 = E.readHash();
+  if (h0.p) setPower(h0.p.toUpperCase());
+  if (h0.n1) setN('n1', +h0.n1);
+  if (h0.n2) setN('n2', +h0.n2);
+  updateText();
+  UI.watchResize(stage, canvas, draw);
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

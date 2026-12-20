@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>線圈進出均勻磁場</title>
+<link rel="stylesheet" href="sim.css">
+</head>
+<body>
+<div class="app" id="app">
+  <header class="bar">
+    <div class="title"><a class="back" href="./">電磁感應</a>　線圈進出均勻磁場<small>Φ 變多反向、變少同向；磁力一定扯後腿</small></div>
+    <span class="badge" id="badge">磁場外</span>
+    <button type="button" class="btn" id="btnPanel">⚙ 收起參數</button>
+    <button type="button" class="btn icon" id="btnTheme" title="切換深色／淺色（T）">🌓</button>
+  </header>
+  <main class="stage" id="stage"><canvas id="cv" class="drag" aria-label="矩形線圈左右穿過入紙面的均勻磁場，下方示波器畫磁通量與感應電流"></canvas></main>
+  <div class="trans">
+    <button type="button" class="btn icon" id="btnReset" title="重置（Home）">⏮</button>
+    <button type="button" class="btn primary" id="btnPlay" title="播放／暫停（空白鍵）">▶ 等速向右穿過</button>
+    <button type="button" class="btn" id="btnKick" hidden>輕輕碰一下線圈</button>
+    <span class="hintline">也可以直接用手指或滑鼠左右拖線圈</span>
+  </div>
+  <aside class="panel">
+    <div class="panel-inner">
+      <section class="sec">
+        <h3>宇宙</h3>
+        <span class="seg wide" id="uniSeg">
+          <button type="button" data-v="normal" aria-pressed="true">✓ 正常（冷次定律）</button>
+          <button type="button" data-v="perpetual" aria-pressed="false" class="danger">☠ 假想（反冷次）</button>
+        </span>
+        <p class="keyline" id="uniNote">磁力永遠反抗運動：要外力做正功，才換得到電能。</p>
+      </section>
+      <section class="sec">
+        <h3>參數</h3>
+        <div class="param">
+          <span class="lab">自動播放速度 v</span>
+          <span class="val"><span data-for="speed">1.0</span>×</span>
+          <input id="speed" type="range" min="0.4" max="2.5" step="0.1" value="1" aria-label="速度">
+        </div>
+        <label class="chk"><input type="checkbox" id="forces" checked> 顯示磁力、上下抵消、外力</label>
+        <label class="chk"><input type="checkbox" id="scope" checked> 顯示示波器（Φ 與 I）</label>
+      </section>
+      <section class="sec">
+        <h3>此刻</h3>
+        <div class="kv">
+          <div><small>磁通量 Φ（⊗ 為正）</small><span class="big" id="roFlux">0%</span></div>
+          <div><small>感應電流 I</small><span class="big" id="roCurr">0</span></div>
+        </div>
+        <p class="keyline" id="roSop">線圈在磁場外，⊗ 數量 = 0，沒有變化。</p>
+        <p class="keyline" id="roHand">—</p>
+      </section>
+      <section class="sec">
+        <h3>色碼</h3>
+        <div class="legend">
+          <span><i class="c-bo"></i>原磁場 B原</span><span><i class="c-bi"></i>感應磁場 B感</span><span><i class="c-ii"></i>感應電流 I</span><span><i class="c-fm"></i>磁力</span><span><i class="c-fe"></i>外力</span>
+        </div>
+        <p class="keyline">⊗ 入紙面　⊙ 出紙面。感應電流以「逆時針」為正。</p>
+      </section>
+      <section class="sec">
+        <h3>重點</h3>
+        <ul class="notes">
+          <li>進入：⊗ 變多 → B感 ⊙（反方向）→ 逆時針。看得到右手大拇指＝逆時針。</li>
+          <li>全在磁場內：Φ 最大但不變 → I = 0。</li>
+          <li>離開：⊗ 變少 → B感 ⊗（<b>同方向</b>補足）→ 順時針。</li>
+          <li>上下兩邊的力大小相等、方向相反，抵消；只剩在磁場邊界那一邊的力，一定和運動方向相反。</li>
+          <li>假想宇宙把冷次定律反過來：磁力變成助推，輕碰一下就越跑越快＝永動機，違反能量守恆。</li>
+        </ul>
+      </section>
+      <details class="keys"><summary>快捷鍵</summary>
+        <ul><li><kbd>空白</kbd> 播放／暫停</li><li><kbd>Home</kbd> 重置</li><li><kbd>P</kbd> 收起參數</li><li><kbd>T</kbd> 深色／淺色</li></ul>
+      </details>
+    </div>
+  </aside>
+</div>
+<script src="sim-ui.js"></script>
+<script src="em-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  const UI = SimUI, E = EMUI;
+  const canvas = document.getElementById('cv');
+  const stage = document.getElementById('stage');
+
+  // 位置用「畫布寬的比例」：磁場 0.34–0.66，線圈寬 0.16
+  const F0 = 0.34, F1 = 0.66, CW = 0.16, XMIN = 0.02, XMAX = 0.98 - CW;
+  const HIST = 240;
+  const S = {
+    universe: 'normal', x: 0.08, v: 0, playing: false, speed: 1, forces: true, scope: true,
+    dragging: false, dragOff: 0, lastDragX: 0.08, phase: 0, curr: 0, hist: [], runaway: false, prevOv: 0,
+  };
+  let last = 0;
+
+  function overlap(x) { return Math.max(0, Math.min(x + CW, F1) - Math.max(x, F0)); }
+
+  // ---------- 物理一步 ----------
+  function step(dt) {
+    const prev = S.prevOv;   // 上一步結束時的重疊（拖曳在兩步之間移動，也算在變化裡）
+    let jumped = false;      // 繞回起點那一步不算變化
+    if (S.dragging) {
+      S.v = (S.x - S.lastDragX) / Math.max(dt, 0.008);
+      S.lastDragX = S.x;
+    } else if (S.universe === 'normal' && S.playing) {
+      S.v = 0.14 * S.speed;
+      S.x += S.v * dt;
+      if (S.x > XMAX) { S.x = 0.03; S.hist = []; jumped = true; }
+    } else if (S.universe === 'perpetual' && S.v > 0.001) {
+      const ov = overlap(S.x);
+      S.runaway = ov > 0.001 && ov < CW - 0.001;
+      if (S.runaway) S.v += 1.45 * S.v * dt + 0.18 * dt;   // 反冷次：磁力助推，速度自己變大
+      S.x += S.v * dt;
+      if (S.x > XMAX) { S.x = 0.22; S.v = 0.06; jumped = true; }
+    } else {
+      S.v *= 0.85;
+      if (Math.abs(S.v) < 0.002) S.v = 0;
+    }
+    const now = overlap(S.x);
+    S.prevOv = now;
+    const dPhi = jumped ? 0 : (now - prev) / (CW * Math.max(dt, 0.008));      // 單位：滿磁通／秒
+    const raw = S.universe === 'normal' ? dPhi : -dPhi;           // 逆時針為正：⊗ 增加 → 逆時針
+    S.curr += (raw - S.curr) * Math.min(1, dt * 16);
+    S.curr = Math.max(-2.5, Math.min(2.5, S.curr));
+    S.phase += S.curr * dt * 2.8;
+    S.hist.push({ f: now / CW, i: S.curr / 1.5 });
+    if (S.hist.length > HIST) S.hist.shift();
+  }
+
+  // ---------- 畫 ----------
+  function draw() {
+    const P = UI.beginFrame(canvas);
+    if (!P) return;
+    const C = E.colors(), pal = P.pal, u = P.u, w = P.w, h = P.h;
+    const top = S.scope ? 0.66 * h : h;
+    const fx1 = F0 * w, fx2 = F1 * w, fy1 = 0.11 * top + 14 * u, fy2 = top - 0.06 * top;
+
+    // 磁場區
+    P.ctx.fillStyle = C.tint;
+    P.ctx.fillRect(fx1, fy1, fx2 - fx1, fy2 - fy1);
+    P.roundRect(fx1, fy1, fx2 - fx1, fy2 - fy1, 1, { color: C.bo, width: 1.6, dash: [7, 6] });
+    const cols = Math.max(4, Math.round((fx2 - fx1) / (40 * u))), rows = 5;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      E.fieldMark(P, fx1 + (c + 0.5) / cols * (fx2 - fx1), fy1 + (r + 0.5) / rows * (fy2 - fy1), 'in', 6.5 * u, C.bo, 0.55);
+    }
+    P.text((fx1 + fx2) / 2, fy1 - 10 * u, '均勻磁場 B（⊗ 入紙面）', { size: 13, weight: 650, color: C.bo, align: 'center' });
+
+    // 線圈
+    const cx = S.x * w, cw = CW * w, ch = (fy2 - fy1) * 0.62, cy = (fy1 + fy2) / 2 - ch / 2;
+    const active = Math.abs(S.curr) > 0.08, ccw = S.curr > 0;
+    if (active) {
+      P.ctx.fillStyle = C.bi + '22';
+      P.ctx.fillRect(cx + 4, cy + 4, cw - 8, ch - 8);
+      const a = Math.min(1, Math.abs(S.curr));
+      E.fieldMark(P, cx + cw / 2, cy + ch * 0.3, ccw ? 'out' : 'in', 10 * u, C.bi, a);
+      E.fieldMark(P, cx + cw / 2, cy + ch * 0.7, ccw ? 'out' : 'in', 10 * u, C.bi, a);
+      P.text(cx + cw / 2, cy + ch * 0.5 - 14 * u, ccw ? 'B感 ⊙' : 'B感 ⊗', { size: 12, weight: 700, color: C.bi, align: 'center' });
+    }
+    P.roundRect(cx, cy, cw, ch, 3, { color: active ? C.ii : C.wire, width: 5 });
+    if (active) {
+      const per = 2 * (cw + ch);
+      for (let i = 0; i < 8; i++) {
+        const s = ((i / 8) + (S.phase % 1) + 1) % 1, d = s * per;
+        let px, py, ang;   // 逆時針（畫面上）：下邊向右、右邊向上、上邊向左、左邊向下
+        if (d < cw) { px = cx + d; py = cy + ch; ang = 0; }
+        else if (d < cw + ch) { px = cx + cw; py = cy + ch - (d - cw); ang = -Math.PI / 2; }
+        else if (d < 2 * cw + ch) { px = cx + cw - (d - cw - ch); py = cy; ang = Math.PI; }
+        else { px = cx; py = cy + (d - 2 * cw - ch); ang = Math.PI / 2; }
+        if (!ccw) ang += Math.PI;
+        E.chevron(P, px, py, ang, 7, C.ii);
+      }
+    }
+
+    // 力
+    if (S.forces && active && Math.abs(S.v) > 0.005) {
+      const leftIn = S.x >= F0 && S.x <= F1, rightIn = S.x + CW >= F0 && S.x + CW <= F1;
+      const L = Math.min(70, 26 + Math.abs(S.curr) * 30) * u;
+      const vDir = S.v >= 0 ? 1 : -1;
+      const fDir = S.universe === 'normal' ? -vDir : vDir;
+      const lab = S.universe === 'normal' ? 'F磁（阻力）' : 'F磁（助推！）';
+      const ex = rightIn && !leftIn ? cx + cw : (leftIn && !rightIn ? cx : null);
+      if (ex != null) {
+        P.arrow(ex, cy + ch / 2, ex + fDir * L, cy + ch / 2, { color: C.fm, width: 3.5, head: 11 });
+        P.text(ex + fDir * L * 0.5, cy + ch / 2 + 16 * u, lab, { size: 12, weight: 700, color: C.fm, align: 'center' });
+      }
+      const o1 = Math.max(cx, fx1), o2 = Math.min(cx + cw, fx2);
+      if (o2 - o1 > 16 * u) {      // 上下兩邊在磁場裡的部分：力大小相等方向相反
+        const mx = (o1 + o2) / 2, sg = ccw ? 1 : -1, l = 20 * u;
+        P.arrow(mx, cy, mx, cy + sg * l, { color: pal.muted, width: 2.2, head: 7 });
+        P.arrow(mx, cy + ch, mx, cy + ch - sg * l, { color: pal.muted, width: 2.2, head: 7 });
+        P.text(mx, cy - 10 * u, '上下抵消', { size: 11, color: pal.muted, align: 'center' });
+      }
+      if (S.universe === 'normal') {
+        const yy = cy + ch + 16 * u;
+        P.arrow(cx + cw / 2, yy, cx + cw / 2 + vDir * 44 * u, yy, { color: C.fe, width: 3, head: 9 });
+        P.text(cx + cw / 2, yy + 14 * u, '外力做正功 → 電能', { size: 11, weight: 600, color: C.fe, align: 'center' });
+      }
+    }
+    if (!S.dragging && Math.abs(S.v) < 0.005) P.text(cx + cw / 2, cy - 10 * u, '⟺ 拖我', { size: 12, weight: 600, color: pal.ink2, align: 'center' });
+
+    if (S.universe === 'perpetual' && S.runaway) {
+      P.text(w - 12 * u, 16 * u, '⚠ 能量暴走：違反能量守恆！', { size: 14, weight: 750, color: C.fm, align: 'right' });
+    }
+
+    if (S.scope) drawScope(P, C, top);
+  }
+
+  function drawScope(P, C, top) {
+    const pal = P.pal, u = P.u, w = P.w, h = P.h;
+    const x0 = 12 * u, x1 = w - 12 * u, y0 = top + 6 * u, y1 = h - 8 * u;
+    P.roundRect(x0, y0, x1 - x0, y1 - y0, 6, { fill: pal.panel, color: pal.panelLine, width: 1 });
+    const mid = (y0 + y1) / 2, amp = (y1 - y0) * 0.38;
+    P.line(x0 + 6 * u, mid, x1 - 6 * u, mid, { color: pal.grid2, width: 1 });
+    P.text(x0 + 8 * u, y0 + 11 * u, '━ Φ（0 → 滿）', { size: 11, weight: 650, color: C.bo });
+    P.text(x0 + 110 * u, y0 + 11 * u, '━ I（逆時針為正）', { size: 11, weight: 650, color: C.ii });
+    const n = S.hist.length;
+    if (n < 2) return;
+    const dx = (x1 - x0 - 12 * u) / HIST;
+    const fy = (f) => y1 - 6 * u - f * (y1 - y0 - 24 * u);
+    P.poly(S.hist.map((p, i) => ({ x: x0 + 6 * u + i * dx, y: fy(p.f) })), { color: C.bo, width: 2 });
+    P.poly(S.hist.map((p, i) => ({ x: x0 + 6 * u + i * dx, y: mid - Math.max(-1.15, Math.min(1.15, p.i)) * amp })), { color: C.ii, width: 2.4 });
+  }
+
+  // ---------- 讀數 ----------
+  const $ = (id) => document.getElementById(id);
+  let lastKey = '';
+  function readouts() {
+    const f = overlap(S.x) / CW, active = Math.abs(S.curr) > 0.08, ccw = S.curr > 0, nm = S.universe === 'normal';
+    $('roFlux').textContent = Math.round(f * 100) + '%';
+    $('roCurr').textContent = active ? (ccw ? '逆時針 ↺' : '順時針 ↻') : '0';
+    let badge, cls, sop, hand;
+    if (!active) {
+      hand = '—　無變化，沒有電流';
+      if (f > 0.99) { badge = '全在磁場內'; cls = 'info'; sop = 'Φ 最大但「沒有變化」，所以 I = 0。'; }
+      else if (f < 0.01) { badge = '磁場外'; cls = ''; sop = '線圈在磁場外，⊗ 數量 = 0。往右拖進虛線區看看。'; }
+      else { badge = '靜止'; cls = ''; sop = '線圈一停下來，⊗ 數量不變，電流立刻歸零。'; }
+    } else if (ccw) {
+      badge = nm ? 'Φ 增加 → 逆時針' : '假想：順從變化！'; cls = nm ? 'ok' : 'bad';
+      sop = nm ? '⊗ 變多 → 產生 ⊙ 反方向抵消 → 逆時針。' : '反冷次：磁力幫忙推，能量憑空冒出來。';
+      hand = '↺　看得到右手大拇指（⊙ 朝你）';
+    } else {
+      badge = nm ? 'Φ 減少 → 順時針' : '假想：順從變化！'; cls = nm ? 'ok' : 'bad';
+      sop = nm ? '⊗ 變少 → 產生 ⊗「同方向」補足 → 順時針。' : '反冷次：磁力助推狂飆，變成永動機。';
+      hand = '↻　看到右手小拇指（大拇指 ⊗ 朝紙內）';
+    }
+    const key = badge + sop;
+    if (key !== lastKey) {
+      lastKey = key;
+      $('badge').textContent = badge;
+      $('badge').className = 'badge ' + cls;
+      $('roSop').textContent = sop;
+      $('roHand').textContent = hand;
+    }
+  }
+
+  function tick(now) {
+    const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
+    last = now;
+    step(dt);
+    draw();
+    readouts();
+    requestAnimationFrame(tick);
+  }
+
+  // ---------- 控制 ----------
+  function setPlayLabel() {
+    $('btnPlay').textContent = S.universe === 'perpetual' ? '☠ 碰一下' : (S.playing ? '⏸ 暫停' : '▶ 等速向右穿過');
+  }
+  function togglePlay() {
+    if (S.universe === 'perpetual') { kick(); return; }
+    S.playing = !S.playing;
+    if (S.playing && S.x > 0.78) { S.x = 0.06; S.hist = []; }
+    setPlayLabel(); E.Bridge.changed();
+  }
+  function kick() { S.x = 0.22; S.prevOv = overlap(S.x); S.v = 0.06; S.playing = false; E.Bridge.changed(); }
+  function reset() {
+    S.x = 0.08; S.v = 0; S.playing = false; S.hist = []; S.curr = 0; S.runaway = false; S.prevOv = overlap(S.x);
+    setPlayLabel(); E.Bridge.changed();
+  }
+  const setUni = E.bindSeg('uniSeg', (v) => setUniverse(v));
+  function setUniverse(v) {
+    S.universe = v === 'perpetual' ? 'perpetual' : 'normal';
+    setUni(S.universe);
+    S.playing = false; S.v = 0; S.runaway = false;
+    if (S.universe === 'perpetual') S.x = 0.22;
+    $('btnKick').hidden = S.universe !== 'perpetual';
+    $('uniNote').textContent = S.universe === 'normal'
+      ? '磁力永遠反抗運動：要外力做正功，才換得到電能。'
+      : '假想宇宙：感應電流反過來，磁力變成助推。按「碰一下」看會怎樣。';
+    $('uniNote').className = 'keyline' + (S.universe === 'normal' ? '' : ' warn');
+    setPlayLabel(); writeHash(); E.Bridge.changed();
+  }
+  function writeHash() { E.writeHash({ p: S.universe === 'perpetual' ? 'perpetual' : '' }); }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    const p = UI.canvasPoint(canvas, e), w = canvas._css.w, nx = p.x / w;
+    if (nx >= S.x - 0.03 && nx <= S.x + CW + 0.03) {
+      S.dragging = true; S.playing = false; S.dragOff = nx - S.x; S.lastDragX = S.x;
+      canvas.setPointerCapture(e.pointerId); setPlayLabel();
+    }
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!S.dragging) return;
+    const nx = UI.canvasPoint(canvas, e).x / canvas._css.w - S.dragOff;
+    S.x = Math.max(XMIN, Math.min(XMAX, nx));
+  });
+  const endDrag = () => { if (S.dragging) { S.dragging = false; E.Bridge.changed(); } };
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+
+  $('btnPlay').addEventListener('click', togglePlay);
+  $('btnKick').addEventListener('click', kick);
+  $('btnReset').addEventListener('click', reset);
+  $('btnTheme').addEventListener('click', () => { UI.cycleTheme(); draw(); });
+  UI.bindRange('speed', (v) => { S.speed = v; E.Bridge.changed(); });
+  $('forces').addEventListener('change', (e) => { S.forces = e.target.checked; E.Bridge.changed(); });
+  $('scope').addEventListener('change', (e) => { S.scope = e.target.checked; E.Bridge.changed(); });
+  UI.wirePanel($('btnPanel'), $('app'));
+  E.wireCommonKeys(draw);
+  addEventListener('keydown', (e) => {
+    if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+    if (e.key === ' ') { e.preventDefault(); togglePlay(); }
+    else if (e.key === 'Home') { e.preventDefault(); reset(); }
+  });
+
+  // ---------- SimBridge ----------
+  E.Bridge.register({
+    id: 'gsat-em/coil',
+    canvas: canvas,
+    getState: () => ({ universe: S.universe, x: +S.x.toFixed(4), playing: S.playing, speed: S.speed, forces: S.forces, scope: S.scope }),
+    setState: (s) => {
+      if (s.universe && s.universe !== S.universe) setUniverse(s.universe);
+      if (typeof s.x === 'number') { S.x = Math.max(XMIN, Math.min(XMAX, s.x)); S.lastDragX = S.x; S.prevOv = overlap(S.x); }   // 直接跳位置不算「變化」
+      if (typeof s.speed === 'number') { S.speed = s.speed; $('speed').value = s.speed; $('speed').dispatchEvent(new Event('input')); }
+      if (typeof s.forces === 'boolean') { S.forces = s.forces; $('forces').checked = s.forces; }
+      if (typeof s.scope === 'boolean') { S.scope = s.scope; $('scope').checked = s.scope; }
+      if (typeof s.playing === 'boolean' && S.universe === 'normal') { S.playing = s.playing; setPlayLabel(); }
+    },
+    describe: () => {
+      const f = Math.round(overlap(S.x) / CW * 100);
+      const dir = Math.abs(S.curr) > 0.08 ? (S.curr > 0 ? '逆時針' : '順時針') : '無';
+      return '矩形線圈進出入紙面均勻磁場（' + (S.universe === 'normal' ? '正常宇宙' : '假想反冷次宇宙') + '）：線圈有 ' + f + '% 在磁場內，感應電流' + dir + '。';
+    },
+  });
+
+  // ---------- 自我檢查（方向） ----------
+  (function selfCheck() {
+    const err = [];
+    // 進入：Φ 增加 → raw > 0 → 逆時針為正
+    const a = overlap(0.20), b = overlap(0.22);
+    if (!(b > a)) err.push('進入時重疊沒有增加');
+    const c = overlap(0.60), d = overlap(0.62);
+    if (!(d < c)) err.push('離開時重疊沒有減少');
+    if (Math.abs(overlap(0.40) - CW) > 1e-9) err.push('全在磁場內時重疊不等於線圈寬');
+    UI.reportCheck(err);
+  })();
+
+  const h0 = E.readHash();
+  if (h0.p === 'perpetual') setUniverse('perpetual');
+  UI.watchResize(stage, canvas, draw);
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

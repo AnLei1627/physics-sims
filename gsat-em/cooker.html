@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>電磁爐：為什麼要交流電</title>
+<link rel="stylesheet" href="sim.css">
+</head>
+<body>
+<div class="app" id="app">
+  <header class="bar">
+    <div class="title"><a class="back" href="./">電磁感應</a>　電磁爐<small>交流電 → 變動磁場 → 鍋底渦電流 → 發熱</small></div>
+    <span class="badge ok" id="badge">加熱中</span>
+    <button type="button" class="btn" id="btnPanel">⚙ 收起參數</button>
+    <button type="button" class="btn icon" id="btnTheme" title="切換深色／淺色（T）">🌓</button>
+  </header>
+  <main class="stage" id="stage"><canvas id="cv" aria-label="電磁爐線圈通電產生磁場穿過鍋底，鍋底產生渦電流發熱"></canvas></main>
+  <div class="trans">
+    <button type="button" class="btn icon" id="btnReset" title="重新加熱（Home）">⏮</button>
+    <button type="button" class="btn icon primary" id="btnPlay" title="播放／暫停（空白鍵）">⏸</button>
+    <span class="hintline">換電源、換鍋子，看鍋子會不會熱</span>
+  </div>
+  <aside class="panel">
+    <div class="panel-inner">
+      <section class="sec">
+        <h3>參數</h3>
+        <div class="param"><span class="lab">電源</span><span class="val"></span>
+          <span class="seg wide" id="pwrSeg" style="grid-column:1/-1">
+            <button type="button" data-v="AC" aria-pressed="true">交流電 AC</button>
+            <button type="button" data-v="DC" aria-pressed="false">直流電 DC</button>
+          </span>
+        </div>
+        <div class="param"><span class="lab">鍋具材質</span><span class="val"></span>
+          <span class="seg wide" id="potSeg" style="grid-column:1/-1">
+            <button type="button" data-v="iron" aria-pressed="true">鐵鍋</button>
+            <button type="button" data-v="alu" aria-pressed="false">一般金屬</button>
+            <button type="button" data-v="ceramic" aria-pressed="false">陶瓷／玻璃</button>
+          </span>
+        </div>
+      </section>
+      <section class="sec">
+        <h3>此刻</h3>
+        <div class="kv">
+          <div><small>鍋底磁場</small><span class="big" id="roField">變動</span></div>
+          <div><small>水溫（示意）</small><span class="big" id="roTemp">25 °C</span></div>
+        </div>
+        <p class="keyline" id="roStatus"></p>
+      </section>
+      <section class="sec">
+        <h3>色碼</h3>
+        <div class="legend">
+          <span><i class="c-bo"></i>線圈的磁場 B原</span><span><i class="c-ii"></i>鍋底渦電流</span><span><i class="c-fm"></i>發熱</span>
+        </div>
+      </section>
+      <section class="sec">
+        <h3>重點：必考三步驟串聯</h3>
+        <ul class="notes">
+          <li>① 交流電通過爐內線圈 → <b>電流的磁效應</b>：產生方向、強弱一直在變的磁場。</li>
+          <li>② 變動磁場穿過金屬鍋底 → <b>電磁感應</b>：鍋底產生一圈圈的渦電流。</li>
+          <li>③ 渦電流流過有電阻的鍋底 → <b>電流的熱效應</b>：鍋底自己發熱。</li>
+          <li>直流電：磁場穩定不變，第 ② 步沒有「變化」，鍋子不會熱。</li>
+          <li>陶瓷、玻璃是絕緣體，沒有自由電子，產生不了渦電流。鐵鍋最好（渦電流＋磁滯損耗）；其他金屬可以但效率差。</li>
+        </ul>
+      </section>
+      <details class="keys"><summary>快捷鍵</summary>
+        <ul><li><kbd>空白</kbd> 播放／暫停</li><li><kbd>Home</kbd> 重新加熱</li><li><kbd>P</kbd> 收起參數</li><li><kbd>T</kbd> 深色／淺色</li></ul>
+      </details>
+    </div>
+  </aside>
+</div>
+<script src="sim-ui.js"></script>
+<script src="em-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  const UI = SimUI, E = EMUI;
+  const canvas = document.getElementById('cv');
+  const stage = document.getElementById('stage');
+  const $ = (id) => document.getElementById(id);
+  const W = 3.5;   // 交流電角頻率（畫面用，rad/s）
+  const RATE = { iron: 1, alu: 0.45, ceramic: 0 };
+  const POT = { iron: '鐵鍋', alu: '一般金屬鍋', ceramic: '陶瓷／玻璃鍋' };
+  const S = { power: 'AC', pot: 'iron', playing: true, time: 0, temp: 25 };
+  let last = 0;
+
+  function heatRate() { return S.power === 'AC' ? RATE[S.pot] : 0; }
+  function heating() { return heatRate() > 0; }
+  function field() { return S.power === 'AC' ? Math.sin(W * S.time) : 0.85; }          // 線圈磁場（向上為正）
+  function eddy() { return S.power === 'AC' && S.pot !== 'ceramic' ? -Math.cos(W * S.time) : 0; }  // ∝ −dB/dt
+
+  function step(dt) {
+    if (!S.playing) return;
+    S.time += dt;
+    const r = heatRate();
+    if (r > 0) S.temp = Math.min(100, S.temp + r * 9 * dt);
+    else S.temp = Math.max(25, S.temp - 1.5 * dt);
+  }
+
+  function draw() {
+    const P = UI.beginFrame(canvas);
+    if (!P) return;
+    const C = E.colors(), pal = P.pal, u = P.u, w = P.w, h = P.h;
+    const cx = w / 2;
+    const plateY = 0.62 * h, coilY = 0.72 * h;
+    const potW = 0.46 * w, potH = 0.32 * h, potY = plateY - potH - 6 * u;
+    const B = field(), I = eddy(), hot = heating();
+
+    // 爐面玻璃
+    P.roundRect(cx - 0.33 * w, plateY, 0.66 * w, 12 * u, 3, { fill: pal.ground });
+    // 線圈（截面）
+    for (let i = -4; i <= 4; i++) {
+      const on = S.power === 'AC' ? Math.abs(Math.sin(W * S.time)) : 1;
+      P.ctx.beginPath();
+      P.ctx.ellipse(cx + i * 30 * u, coilY, 10 * u, 6 * u, 0, 0, Math.PI * 2);
+      P.ctx.fillStyle = S.power === 'AC' ? C.bi : C.wire;
+      P.ctx.globalAlpha = 0.45 + 0.55 * on;
+      P.ctx.fill();
+      P.ctx.globalAlpha = 1;
+    }
+    P.text(cx, coilY + 26 * u, S.power === 'AC' ? '爐內線圈通交流電：電流方向與大小一直在變' : '爐內線圈通直流電：磁場固定不動',
+      { size: 13, weight: 600, color: pal.ink2, align: 'center' });
+
+    // 鍋子
+    const potFill = { iron: '#3f4651', alu: '#a3aab5', ceramic: '#efe9df' }[S.pot];
+    P.roundRect(cx - potW / 2, potY, potW, potH, 12, { fill: potFill });
+    // 鍋底發熱
+    if (hot) {
+      const g = P.ctx.createRadialGradient(cx, potY + potH * 0.85, 8 * u, cx, potY + potH * 0.85, potW * 0.5);
+      const k = heatRate();
+      g.addColorStop(0, 'rgba(244,63,94,' + (0.75 * k) + ')');
+      g.addColorStop(1, 'rgba(244,63,94,0)');
+      P.ctx.fillStyle = g;
+      P.ctx.fillRect(cx - potW / 2 + 4 * u, potY + potH * 0.5, potW - 8 * u, potH * 0.5 - 2 * u);
+    }
+    P.roundRect(cx - potW / 2, potY, potW, potH, 12, { color: hot ? C.fm : pal.panelLine, width: hot ? 3.5 : 1.5 });
+    P.text(cx, potY + potH * 0.32, POT[S.pot], { size: 15, weight: 700, color: S.pot === 'ceramic' ? '#1a1a19' : '#ffffff', align: 'center', halo: false });
+
+    // 磁場線（穿過玻璃進入鍋底）
+    for (let i = -2; i <= 2; i++) {
+      const bx = cx + i * 0.075 * w;
+      const a = 0.3 + 0.7 * Math.abs(B);
+      P.ctx.globalAlpha = a * 0.8;
+      P.line(bx, coilY - 10 * u, bx, potY + potH * 0.45, { color: C.bo, width: 2.2 });
+      if (Math.abs(B) > 0.05) {
+        const ym = (coilY + potY + potH) / 2, d = (B > 0 ? -1 : 1) * 14 * u;
+        P.arrow(bx, ym - d, bx, ym + d, { color: C.bo, width: 2.4, head: 9 });
+      }
+      P.ctx.globalAlpha = 1;
+    }
+
+    // 渦電流：鍋底三圈，方向跟著 −dB/dt 交替
+    if (Math.abs(I) > 0.02 || (S.power === 'AC' && S.pot !== 'ceramic')) {
+      const ey = potY + potH * 0.78, rx = potW * 0.12, ry = 7 * u;
+      for (let k = -1; k <= 1; k++) {
+        const ex = cx + k * potW * 0.3;
+        P.ctx.globalAlpha = 0.35 + 0.65 * Math.abs(I);
+        P.ctx.beginPath();
+        P.ctx.ellipse(ex, ey, rx, ry, 0, 0, Math.PI * 2);
+        P.ctx.strokeStyle = C.ii; P.ctx.lineWidth = 2.2 * u; P.ctx.stroke();
+        if (Math.abs(I) > 0.15) {
+          const dir = I > 0 ? 1 : -1;      // +1：由上往下看逆時針
+          for (const a0 of [0, Math.PI]) {
+            const a = a0 - S.time * 1.5 * dir;   // 逆時針（由上往下看）＝參數角遞減
+            const px = ex + rx * Math.cos(a), py = ey + ry * Math.sin(a);
+            // 畫面上 y 向下；由上往下斜看，逆時針＝角度遞減
+            const ang = Math.atan2(-ry * Math.cos(a) * dir, rx * Math.sin(a) * dir);
+            E.chevron(P, px, py, ang, 6, C.ii);
+          }
+        }
+        P.ctx.globalAlpha = 1;
+      }
+      P.text(cx, potY + potH * 0.58, '鍋底渦電流', { size: 12, weight: 650, color: S.pot === 'ceramic' ? '#1a1a19' : '#ffffff', align: 'center', halo: false });
+    }
+
+    // 蒸氣
+    if (hot && S.temp > 60) {
+      for (let s = -1; s <= 1; s++) {
+        const sy = ((S.time * 28 + (s + 1) * 15) % 45) * u;
+        P.ctx.beginPath();
+        P.ctx.arc(cx + s * 0.09 * w + Math.sin(S.time * 2 + s) * 6 * u, potY - 10 * u - sy, 7 * u, 0, Math.PI);
+        P.ctx.strokeStyle = pal.muted; P.ctx.lineWidth = 2.4 * u; P.ctx.stroke();
+      }
+    }
+    // 角落：B(t) 小圖
+    const gx = 14 * u, gy = 14 * u, gw = 0.22 * w, gh = 0.15 * h;
+    P.roundRect(gx, gy, gw, gh, 6, { fill: pal.panel, color: pal.panelLine, width: 1 });
+    const mid = gy + gh * 0.58;
+    P.line(gx + 6 * u, mid, gx + gw - 6 * u, mid, { color: pal.grid2, width: 1 });
+    const pts = [], pts2 = [];
+    for (let i = 0; i <= 60; i++) {
+      const t = S.time - (60 - i) * 0.04;
+      const x = gx + 6 * u + i / 60 * (gw - 12 * u);
+      const b = S.power === 'AC' ? Math.sin(W * t) : 0.85;
+      const e = S.power === 'AC' && S.pot !== 'ceramic' ? -Math.cos(W * t) : 0;
+      pts.push({ x: x, y: mid - b * gh * 0.32 });
+      pts2.push({ x: x, y: mid - e * gh * 0.32 });
+    }
+    P.poly(pts, { color: C.bo, width: 2 });
+    P.poly(pts2, { color: C.ii, width: 2 });
+    P.text(gx + 8 * u, gy + 11 * u, 'B（藍）', { size: 11, weight: 650, color: C.bo });
+    P.text(gx + 60 * u, gy + 11 * u, '渦電流（綠）', { size: 11, weight: 650, color: C.ii });
+  }
+
+  function readouts() {
+    $('roField').textContent = S.power === 'AC' ? '一直在變' : '固定不變';
+    $('roTemp').textContent = Math.round(S.temp) + ' °C';
+  }
+
+  function updateText() {
+    let t, cls, badge;
+    if (S.power === 'DC') { t = '失敗：直流電產生「穩定磁場」，沒有變化就沒有感應電流，鍋子不熱。'; cls = 'warn'; badge = ['不會熱', 'bad']; }
+    else if (S.pot === 'ceramic') { t = '失敗：陶瓷、玻璃是絕緣體，沒有自由電子，產生不了渦電流，不熱。'; cls = 'warn'; badge = ['不會熱', 'bad']; }
+    else if (S.pot === 'iron') { t = '成功：鐵鍋效果最好（渦電流＋磁滯損耗一起發熱）。'; cls = 'ok'; badge = ['加熱中', 'ok']; }
+    else { t = '可以但效果較差：一般金屬也會產生渦電流發熱，只是遠不如鐵鍋。'; cls = ''; badge = ['慢慢熱', 'info']; }
+    $('roStatus').textContent = t;
+    $('roStatus').className = 'keyline' + (cls ? ' ' + cls : '');
+    $('badge').textContent = badge[0];
+    $('badge').className = 'badge ' + badge[1];
+  }
+
+  function tick(now) {
+    const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
+    last = now;
+    step(dt); draw(); readouts();
+    requestAnimationFrame(tick);
+  }
+
+  // ---------- 控制 ----------
+  function writeHash() { E.writeHash({ p: S.power.toLowerCase() + '-' + S.pot }); }
+  const setPwr = E.bindSeg('pwrSeg', (v) => { setPower(v); E.Bridge.changed(); });
+  const setPotSeg = E.bindSeg('potSeg', (v) => { setPot(v); E.Bridge.changed(); });
+  function setPower(v) { S.power = v === 'DC' ? 'DC' : 'AC'; setPwr(S.power); updateText(); writeHash(); }
+  function setPot(v) { S.pot = RATE[v] != null ? v : 'iron'; setPotSeg(S.pot); updateText(); writeHash(); }
+  function setPlaying(p) { S.playing = p; $('btnPlay').textContent = p ? '⏸' : '▶'; }
+  function reset() { S.temp = 25; S.time = 0; E.Bridge.changed(); }
+
+  $('btnPlay').addEventListener('click', () => { setPlaying(!S.playing); E.Bridge.changed(); });
+  $('btnReset').addEventListener('click', reset);
+  $('btnTheme').addEventListener('click', () => { UI.cycleTheme(); draw(); });
+  UI.wirePanel($('btnPanel'), $('app'));
+  E.wireCommonKeys(draw);
+  addEventListener('keydown', (e) => {
+    if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+    if (e.key === ' ') { e.preventDefault(); setPlaying(!S.playing); E.Bridge.changed(); }
+    else if (e.key === 'Home') { e.preventDefault(); reset(); }
+  });
+
+  E.Bridge.register({
+    id: 'gsat-em/cooker',
+    canvas: canvas,
+    getState: () => ({ power: S.power, pot: S.pot, playing: S.playing }),
+    setState: (s) => {
+      if (s.power) setPower(s.power);
+      if (s.pot) setPot(s.pot);
+      if (typeof s.playing === 'boolean') setPlaying(s.playing);
+    },
+    describe: () => '電磁爐：' + (S.power === 'AC' ? '交流電' : '直流電') + '、' + POT[S.pot] + '，' +
+      (heating() ? '鍋底產生渦電流而發熱。' : (S.power === 'DC' ? '磁場不變，沒有感應電流，鍋子不熱。' : '絕緣體產生不了渦電流，鍋子不熱。')),
+  });
+
+  // ---------- 自我檢查 ----------
+  (function selfCheck() {
+    const err = [];
+    const save = [S.power, S.pot];
+    const want = { 'AC-iron': true, 'AC-alu': true, 'AC-ceramic': false, 'DC-iron': false, 'DC-alu': false, 'DC-ceramic': false };
+    Object.keys(want).forEach((k) => { const [p, q] = k.split('-'); S.power = p; S.pot = q; if (heating() !== want[k]) err.push(k + ' 加熱判斷錯'); });
+    // 渦電流 ∝ −dB/dt：B = sin(ωt) → −cos(ωt)
+    S.power = 'AC'; S.pot = 'iron'; S.time = 0.3;
+    const dB = (Math.sin(W * 0.3001) - Math.sin(W * 0.2999)) / 0.0002;
+    if (Math.abs(eddy() + dB / W) > 1e-3) err.push('渦電流不是 −dB/dt');
+    S.power = save[0]; S.pot = save[1]; S.time = 0;
+    UI.reportCheck(err);
+  })();
+
+  const h0 = E.readHash();
+  if (h0.p) { const [p, q] = h0.p.split('-'); setPower((p || 'ac').toUpperCase()); setPot(q || 'iron'); }
+  else updateText();
+  UI.watchResize(stage, canvas, draw);
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
