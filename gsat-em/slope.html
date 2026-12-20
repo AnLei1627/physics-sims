@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>圖形題 × 切線斜率</title>
+<title>圖形題：斜率 → 電流</title>
 <link rel="stylesheet" href="sim.css">
 <style>
 select.wide { width: 100%; }
@@ -22,7 +22,7 @@ ol.steps li { margin: 3px 0; }
 <body>
 <div class="app" id="app">
   <header class="bar">
-    <div class="title"><a class="back" href="./">電磁感應</a>　圖形題 × 切線斜率<small>I ∝ −(原圖斜率)：平的地方 I = 0，最陡的地方 I 最大</small></div>
+    <div class="title"><a class="back" href="./">電磁感應</a>　圖形題：斜率 → 電流</div>
     <span class="badge" id="badge">斜率 = 0</span>
     <button type="button" class="btn" id="btnPanel">⚙ 收起參數</button>
     <button type="button" class="btn icon" id="btnTheme" title="切換深色／淺色（T）">🌓</button>
@@ -38,49 +38,44 @@ ol.steps li { margin: 3px 0; }
       <section class="sec">
         <h3>題目</h3>
         <select id="preset" class="wide" aria-label="題目">
-          <option value="113e2">113-E2 #5 悠遊卡山丘波</option>
-          <option value="113e3">113-E3 #38 雙環非正弦波（0~19s）</option>
-          <option value="114e2">114-E2 #40 發電機 sin→cos</option>
-          <option value="115e4">115-E4 #39 魔王 sin→−cos（T=0.4s）</option>
-          <option value="trapezoid">觀念題：高台階梯波（平線 = 0）</option>
+          <option value="113e2">113-E2 #5 悠遊卡</option>
+          <option value="113e3">113-E3 #38 雙環</option>
+          <option value="114e2">114-E2 #40 發電機</option>
+          <option value="115e4">115-E4 #39 刷卡機</option>
+          <option value="trapezoid">階梯波</option>
         </select>
         <p class="keyline" id="signNote"></p>
-        <label class="chk" id="negWrap" hidden><input type="checkbox" id="neg"> 顯示加負號版本（−cos）比較</label>
+        <label class="chk" id="negWrap" hidden><input type="checkbox" id="neg"> 對照 −cos</label>
       </section>
       <section class="sec">
         <h3>模式</h3>
         <span class="seg wide" id="modeSeg">
-          <button type="button" data-v="explore" aria-pressed="true">🔍 觀察斜率對應</button>
-          <button type="button" data-v="draw" aria-pressed="false">✏️ 動手畫、批改</button>
+          <button type="button" data-v="explore" aria-pressed="true">🔍 看</button>
+          <button type="button" data-v="draw" aria-pressed="false">✏️ 畫</button>
         </span>
         <div id="drawBox" hidden>
-          <p class="keyline">看上圖的斜率，在下圖由左往右畫出 I(t)，再按批改。</p>
           <div class="drawbtns">
-            <button type="button" class="btn" id="btnClear">清除重畫</button>
-            <button type="button" class="btn primary" id="btnGrade">✓ 批改我的作圖</button>
+            <button type="button" class="btn" id="btnClear">重畫</button>
+            <button type="button" class="btn primary" id="btnGrade">✓ 批改</button>
           </div>
           <div class="keyline" id="fb" hidden></div>
+          <label class="chk"><input type="checkbox" id="guides" checked> 對齊線（考卷上沒有，要自己畫）</label>
         </div>
-      </section>
-      <section class="sec">
-        <h3>此刻</h3>
-        <p class="keyline" id="narr"></p>
       </section>
       <section class="sec">
         <h3>作圖三動作</h3>
         <ol class="steps">
-          <li><b>找水平線（斜率 = 0）</b>：原圖的波峰、波谷、平段，垂直往下對齊，點出 I = 0。</li>
-          <li><b>找最陡處</b>：通常在穿過橫軸的地方，點出最大的波峰或波谷。</li>
-          <li><b>只判一個起點或一段上坡</b>：決定正負號，剩下照正負交替畫完。</li>
+          <li><b>平的地方</b> → I = 0</li>
+          <li><b>最陡的地方</b> → I 最大</li>
+          <li><b>判一個點的正負</b>，其餘正負交替</li>
         </ol>
-        <div id="rubric"></div>
+        <details id="rubricBox"><summary>答案與配分（畫完再開）</summary><div id="rubric"></div></details>
       </section>
       <section class="sec">
         <h3>色碼</h3>
         <div class="legend">
-          <span><i class="c-bo"></i>原圖／原磁場</span><span><i class="c-bi"></i>斜率 = 0 的點、感應磁場</span><span><i class="c-ii"></i>感應電流</span>
+          <span><i class="c-bo"></i>原圖、原磁場</span><span><i class="c-bi"></i>斜率 = 0、感應磁場</span><span><i class="c-ii"></i>感應電流</span>
         </div>
-        <p class="keyline">右邊的線圈是示意圖：由斜上方看，藍箭頭是原磁場、橘箭頭是感應磁場。</p>
       </section>
       <details class="keys"><summary>快捷鍵</summary>
         <ul><li><kbd>空白</kbd> 播放／暫停</li><li><kbd>D</kbd> 切換觀察／動手畫</li><li><kbd>P</kbd> 收起參數</li><li><kbd>T</kbd> 深色／淺色</li></ul>
@@ -102,12 +97,12 @@ ol.steps li { margin: 3px 0; }
   // topUp：原圖為正時，原磁場在示意圖裡朝上(+1)或朝下(-1)。indB：題目有定義感應電流正方向才畫感應磁場。
   const PRESETS = {
     '113e2': {
-      name: '113-E2 #5 悠遊卡山丘波',
+      name: '113-E2 #5 悠遊卡',
       tMin: 0, tMax: 4, tUnit: ' 格',
-      topLabel: '讀卡機原電流 I₁(t)（正方向 → 向下磁場）',
-      botLabel: '悠遊卡感應電流 I₂(t)（正方向 → 向上磁場）',
-      signNote: '【符號提醒】本題箭頭定義 I₁ 向下生磁、I₂ 向上生磁（兩者本身就反向），故「反抗」剛好使 I₂ ∝ +(斜率)！第 1~2 格上坡→I₂ 正；第 2~3 格下坡→I₂ 負。',
-      rubric: '<strong>對應答案：選 (B)</strong>。I₂ 先正後負、第 2 格線過 0 → 反推 I₁ 必須是「先上坡、第 2 格山頂、再下坡」。',
+      topLabel: '讀卡機電流 I₁(t)',
+      botLabel: '悠遊卡感應電流 I₂(t)',
+      signNote: '正方向相反：I₁ 正 → 磁場向下；I₂ 正 → 磁場向上。',
+      rubric: '答案 (B)。I₂ 先正後負、第 2 格過 0 → I₁ 先上坡、第 2 格是山頂、再下坡。',
       topFn: (t) => (t >= 1 && t <= 3) ? 0.5 * (1 - Math.cos(Math.PI * (t - 1))) : 0,
       topDeriv: (t) => (t >= 1 && t <= 3) ? 0.5 * Math.PI * Math.sin(Math.PI * (t - 1)) : 0,
       botSign: +1,
@@ -117,12 +112,12 @@ ol.steps li { margin: 3px 0; }
       nonNeg: true, topUp: -1, indB: true,
     },
     '113e3': {
-      name: '113-E3 #38 雙環不對稱波',
+      name: '113-E3 #38 雙環',
       tMin: 0, tMax: 19, tUnit: ' s',
-      topLabel: '上方導線電流 I₁(t)（逆時針為正＝向上磁場）',
-      botLabel: '下方導線感應電流 I₂(t)（逆時針為正）',
-      signNote: '【標準冷次負號】I₁、I₂ 定義相同方向，故 I₂ ∝ −(斜率)。0~8s 上坡→負；8~12s 大下坡(10s最陡)→正峰值；12~19s 上坡→負。',
-      rubric: '<strong>評分規準(4分)：</strong>① 劃出 3 個區間(2分)；② 正負變化「負 → 正 → 負」(1分)；③ 第 10s 有正峰值且 8s、12s 過零點(1分)。',
+      topLabel: '上方導線電流 I₁(t)',
+      botLabel: '下方導線感應電流 I₂(t)',
+      signNote: 'I₁、I₂ 都以逆時針為正。',
+      rubric: '4 分：分出 3 個區間（2 分）；負 → 正 → 負（1 分）；10 s 正峰值，8 s、12 s 過零（1 分）。',
       topFn: (t) => { const u = (t - 10) / 2; return -u * Math.exp((1 - u * u) / 2); },
       topDeriv: (t) => { const u = (t - 10) / 2; return -0.5 * (1 - u * u) * Math.exp((1 - u * u) / 2); },
       botSign: -1,
@@ -132,12 +127,12 @@ ol.steps li { margin: 3px 0; }
       nonNeg: false, topUp: 1, indB: true,
     },
     '114e2': {
-      name: '114-E2 #40 發電機 sin→cos',
+      name: '114-E2 #40 發電機',
       tMin: 0, tMax: 12, tUnit: ' s',
-      topLabel: '磁力線數目 N(t) = N·sin(2πt/4)（週期 T = 4s）',
-      botLabel: '感應電流 I(t)（官方答案：依斜率趨勢繪出 +cos）',
-      signNote: '【模考細節提示】波峰/波谷 t = 1, 3, 5, 7, 9, 11s（斜率=0→電流=0）；穿過橫軸 t = 0, 2, 4, 6, 8, 10, 12s（最陡→極值）。官方解析採「斜率趨勢 +cos」，可勾選下方對照 −cos。',
-      rubric: '<strong>評分規準(2分)：</strong>畫出正確相位差的餘弦趨勢曲線（波峰對零點、週期 4s、共 3 個完整週期）。',
+      topLabel: '磁力線數目 N(t)',
+      botLabel: '感應電流 I(t)',
+      signNote: '題目沒定義 I 的正方向；官方答案順著斜率畫（+cos）。',
+      rubric: '2 分：餘弦形狀、原圖波峰對到零點、週期 4 s、3 個完整週期。',
       topFn: (t) => Math.sin((Math.PI / 2) * t),
       topDeriv: (t) => (Math.PI / 2) * Math.cos((Math.PI / 2) * t),
       botSign: +1,
@@ -147,12 +142,12 @@ ol.steps li { margin: 3px 0; }
       nonNeg: false, topUp: 1, indB: false,
     },
     '115e4': {
-      name: '115-E4 #39 魔王 sin→−cos',
+      name: '115-E4 #39 刷卡機',
       tMin: 0, tMax: 1.2, tUnit: ' s',
-      topLabel: '刷卡機磁場 B(t) = B·sin(2πt/0.4)（T = 0.4s，指出機臺為正）',
-      botLabel: '信用卡感應電流 I(t)（官方答案：負餘弦 −cos）',
-      signNote: '【嚴格冷次定律】I ∝ −(斜率)！t=0 處為「最陡上坡」（指出磁場劇增）→ 抵抗它產生 −Imax！故為起點在 −Imax 的負餘弦波。',
-      rubric: '<strong>評分規準(3分)：</strong>① 餘弦波形(1分)；② 正確為「負餘弦」(2分)；③ 振幅 ±Imax 且週期 0.4s 完整 3 週期(3分)。',
+      topLabel: '刷卡機磁場 B(t)',
+      botLabel: '信用卡感應電流 I(t)',
+      signNote: 'B 指出機臺為正。I 的正方向看原卷（這頁當作和 B 同向）。',
+      rubric: '3 分：餘弦形狀（1 分）；負餘弦、起點 −I_max（2 分）；週期 0.4 s、3 個完整週期（3 分）。',
       topFn: (t) => Math.sin(5 * Math.PI * t),
       topDeriv: (t) => 5 * Math.PI * Math.cos(5 * Math.PI * t),
       botSign: -1,
@@ -162,12 +157,12 @@ ol.steps li { margin: 3px 0; }
       nonNeg: false, topUp: 1, indB: true,
     },
     'trapezoid': {
-      name: '觀念題：高台階梯波',
+      name: '階梯波',
       tMin: 0, tMax: 10, tUnit: ' s',
-      topLabel: '磁通量 Φ(t)（注意 4~7s 很高但是完全平的！）',
-      botLabel: '感應電流 I(t)（I ∝ −斜率）',
-      signNote: '【破除迷思神器】4~7s 磁場最強、停在高台，但「斜率 = 0」所以電流完全是 0！7~8s 陡降斜率是 2~4s 上坡的 2 倍，所以電流大小也是 2 倍！',
-      rubric: '<strong>觀念重點：</strong>線性斜坡 → 等值水平線電流；平線 → 電流歸零；越陡 → 電流越大。',
+      topLabel: '磁通量 Φ(t)',
+      botLabel: '感應電流 I(t)',
+      signNote: 'Φ 和 I 同一個正方向。',
+      rubric: '斜直線 → 水平線；平 → 0；陡 2 倍 → 電流 2 倍。',
       topFn: (t) => { if (t < 2) return 0; if (t < 4) return (t - 2) / 2; if (t < 7) return 1; if (t < 8) return 1 - (t - 7); return 0; },
       topDeriv: (t) => { if (t > 2 && t < 4) return 0.5; if (t > 7 && t < 8) return -1.0; return 0; },
       botSign: -1,
@@ -180,7 +175,7 @@ ol.steps li { margin: 3px 0; }
 
   const S = {
     key: '113e2', mode: 'explore', tn: 0.35, playing: false, neg: false,
-    drawing: [], graded: false, drag: null, lastPt: null,
+    drawing: [], graded: false, drag: null, lastPt: null, guides: true,
   };
   let last = 0;
 
@@ -211,9 +206,9 @@ ol.steps li { margin: 3px 0; }
   function botMap(r) { return { zero: (r.y0 + r.y1) / 2, scale: (r.y1 - r.y0) * 0.42 }; }
 
   function slopeState(sn) {
-    if (Math.abs(sn) < 0.08) return { text: '平平的！（斜率 ≈ 0 → 電流 = 0）', cls: 'info', kind: 0 };
-    if (sn > 0) return { text: sn > 0.7 ? '超陡上坡 ↗（變化超快！）' : '緩上坡 ↗（正在增加）', cls: 'bad', kind: 1 };
-    return { text: sn < -0.7 ? '超陡下坡 ↘（變化超快！）' : '緩下坡 ↘（正在減少）', cls: 'ok', kind: -1 };
+    if (Math.abs(sn) < 0.08) return { text: '平：斜率 = 0 → I = 0', cls: 'info', kind: 0 };
+    if (sn > 0) return { text: sn > 0.7 ? '陡上坡 ↗' : '上坡 ↗', cls: 'bad', kind: 1 };
+    return { text: sn < -0.7 ? '陡下坡 ↘' : '下坡 ↘', cls: 'ok', kind: -1 };
   }
 
   // ---------- 畫 ----------
@@ -225,7 +220,7 @@ ol.steps li { margin: 3px 0; }
       Pn.line(gx, r.y0, gx, r.y1, { color: pal.grid, width: 1 });
       Pn.text(gx, r.y1 + 10 * u, String(tk), { size: 11, color: pal.muted, align: 'center', halo: false });
     });
-    p.keyZeros.forEach((z) => { const gx = xOf(r, z); Pn.line(gx, r.y0, gx, r.y1, { color: C.bi, width: 1.2, dash: [4, 4] }); });
+    if (S.guides) p.keyZeros.forEach((z) => { const gx = xOf(r, z); Pn.line(gx, r.y0, gx, r.y1, { color: C.bi, width: 1.2, dash: [4, 4] }); });
   }
 
   function draw() {
@@ -247,7 +242,7 @@ ol.steps li { margin: 3px 0; }
       pts.push({ x: xOf(R, tt), y: M.zero - p.topFn(tt) * M.scale });
     }
     Pn.poly(pts, { color: C.bo, width: 3 });
-    p.keyZeros.forEach((z) => Pn.circle(xOf(R, z), M.zero - p.topFn(z) * M.scale, 4.5 * u, { fill: C.bi, color: pal.bg, width: 1.5 }));
+    if (S.guides) p.keyZeros.forEach((z) => Pn.circle(xOf(R, z), M.zero - p.topFn(z) * M.scale, 4.5 * u, { fill: C.bi, color: pal.bg, width: 1.5 }));
     const cx = xOf(R, t), cy = M.zero - yTop * M.scale;
     Pn.line(cx, R.y0, cx, R.y1, { color: pal.ghost, width: 1.2, dash: [3, 3] });
     const pxPerT = (R.x1 - R.x0) / (p.tMax - p.tMin);
@@ -269,7 +264,7 @@ ol.steps li { margin: 3px 0; }
     const Bq = Lg.bot, BM = botMap(Bq);
     frame(Pn, Bq, pal, C);
     const showAns = S.mode === 'explore' || S.graded;
-    const btitle = S.mode === 'draw' ? '作圖區：畫出 ' + p.botLabel : '轉換結果：' + p.botLabel;
+    const btitle = (S.mode === 'draw' ? '作圖區：' : '') + p.botLabel;
     Pn.text(Bq.x0, Bq.y0 - 11 * u, btitle, { size: 12.5, weight: 650, color: S.mode === 'draw' ? pal.ink : C.ii, halo: false });
     Pn.line(Bq.x0, BM.zero, Bq.x1, BM.zero, { color: pal.ink2, width: 1.4 });
     Pn.text(Bq.x0 - 6 * u, BM.zero - BM.scale, '+I', { size: 11, weight: 650, color: pal.ink2, align: 'right', halo: false });
@@ -290,7 +285,7 @@ ol.steps li { margin: 3px 0; }
       Pn.line(bx, Bq.y0, bx, Bq.y1, { color: pal.ghost, width: 1.2, dash: [3, 3] });
       Pn.circle(bx, BM.zero - b * BM.scale, 6 * u, { fill: C.ii, color: pal.bg, width: 2 });
     } else if (!S.drawing.length) {
-      Pn.text((Bq.x0 + Bq.x1) / 2, BM.zero - 22 * u, '✏️ 在這裡由左往右畫出 I(t)（橘色虛線對齊上圖的波峰／波谷）', { size: 12.5, weight: 650, color: pal.muted, align: 'center' });
+      Pn.text((Bq.x0 + Bq.x1) / 2, BM.zero - 22 * u, '✏️ 在這裡畫 I(t)', { size: 12.5, weight: 650, color: pal.muted, align: 'center' });
     }
     if (S.drawing.length > 1) {
       const ctx = Pn.ctx, W = Bq.x1 - Bq.x0;
@@ -310,15 +305,16 @@ ol.steps li { margin: 3px 0; }
     const p = P(), u = Pn.u, ctx = Pn.ctx;
     Pn.roundRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0, 8, { fill: pal.panel, color: pal.panelLine, width: 1 });
     const st = slopeState(sn);
-    Pn.text(r.x0 + 10 * u, r.y0 + 14 * u, '此刻的線圈（示意）', { size: 12.5, weight: 700, color: pal.ink, halo: false });
-    const chip = st.kind === 0 ? '斜率 ≈ 0' : (st.kind > 0 ? '上坡增加中' : '下坡減少中');
+    Pn.text(r.x0 + 10 * u, r.y0 + 14 * u, '此刻的線圈', { size: 12.5, weight: 700, color: pal.ink, halo: false });
+    const chip = st.kind === 0 ? '不變' : (st.kind > 0 ? '增加中' : '減少中');
     const chipC = st.kind === 0 ? C.bi : (st.kind > 0 ? C.fm : C.ii);
     Pn.text(r.x0 + 10 * u, r.y0 + 34 * u, chip, { size: 12, weight: 700, color: chipC, halo: false });
 
     const cx = (r.x0 + r.x1) / 2, cy = (r.y0 + r.y1) / 2 + 6 * u;
     const rx = Math.min(120 * u, (r.x1 - r.x0) * 0.38), ry = rx * 0.4;
     const mag = Math.abs(yTop), up = (yTop >= 0 ? 1 : -1) * p.topUp;   // up=+1：原磁場朝上
-    const active = Math.abs(b) > 0.08;
+    const hide = S.mode === 'draw' && !S.graded;   // 批改前不透露感應電流的方向
+    const active = !hide && Math.abs(b) > 0.08;
 
     // 原磁場（藍）
     if (mag > 0.06) {
@@ -352,11 +348,11 @@ ol.steps li { margin: 3px 0; }
         Pn.text(sx + 8 * u, cy, 'B感', { size: 11, weight: 700, color: C.bi, halo: false });
       }
     }
-    const cap = active
-      ? (b > 0 ? 'I > 0（正方向）' : 'I < 0（負方向）') + '　約 ' + Math.round(Math.abs(b) * 100) + '%'
-      : '無感應電流（I = 0）';
+    const cap = hide ? '感應電流：你來判斷' : active
+      ? (b > 0 ? 'I > 0' : 'I < 0') + '　' + Math.round(Math.abs(b) * 100) + '%'
+      : 'I = 0';
     Pn.text(cx, r.y1 - 30 * u, cap, { size: 12.5, weight: 700, color: active ? C.ii : pal.muted, align: 'center', halo: false });
-    const note = p.indB ? '正方向＝由上往下看逆時針' : '本題沒有定義電流正方向';
+    const note = p.indB ? '正＝由上往下看逆時針' : '本題沒定義電流正方向';
     Pn.text(cx, r.y1 - 12 * u, note, { size: 10.5, color: pal.muted, align: 'center', halo: false });
   }
 
@@ -365,17 +361,11 @@ ol.steps li { margin: 3px 0; }
   function readouts() {
     const p = P(), t = tNow(), sn = p.topDeriv(t) / p.maxAbsDeriv, b = botN(t), st = slopeState(sn);
     $('timeLab').textContent = 't = ' + fmtT(t);
-    const pct = Math.round(Math.abs(b) * 100), dirTxt = b > 0 ? '正方向' : '負方向';
-    let narr;
-    if (st.kind === 0) narr = '原圖此刻是平的（波峰／波谷／平段），磁通量瞬間沒有在變化 → 感應電流 = 0！';
-    else if (st.kind > 0) narr = '原圖正往上爬坡（數值增加），線圈為了反抗增加，產生強度約 ' + pct + '% 的' + dirTxt + '感應電流。';
-    else narr = '原圖正往下滑坡（數值減少），線圈急忙補強減少量，產生強度約 ' + pct + '% 的' + dirTxt + '感應電流。';
-    const key = st.text + '|' + narr;
+    const key = st.text;
     if (key !== lastNarr) {
       lastNarr = key;
       $('badge').textContent = st.text;
       $('badge').className = 'badge ' + st.cls;
-      $('narr').textContent = narr;
     }
   }
 
@@ -388,14 +378,14 @@ ol.steps li { margin: 3px 0; }
   }
   function grade() {
     const p = P();
-    if (S.drawing.length < 10) { setFb('warn', '請先在下圖畫出一條完整的波形再批改喔！'); return; }
+    if (S.drawing.length < 10) { setFb('warn', '先畫一條完整的線。'); return; }
     const bins = 60, ub = new Array(bins).fill(null), cnt = new Array(bins).fill(0);
     S.drawing.forEach((q) => {
       const i = Math.max(0, Math.min(bins - 1, Math.floor(q.tn * bins)));
       ub[i] = (ub[i] || 0) + q.yn; cnt[i]++;
     });
     for (let i = 0; i < bins; i++) if (cnt[i] > 0) ub[i] /= cnt[i];
-    if (ub.filter((v) => v !== null).length < bins * 0.45) { setFb('warn', '畫的範圍太短囉！請盡量從左邊畫到右邊再批改。'); return; }
+    if (ub.filter((v) => v !== null).length < bins * 0.45) { setFb('warn', '從左畫到右再批改。'); return; }
     const xs = [], ys = [];
     let sm = 0, stot = 0;
     for (let i = 0; i < bins; i++) {
@@ -410,16 +400,11 @@ ol.steps li { margin: 3px 0; }
     const corr = dx * dy > 1e-6 ? num / Math.sqrt(dx * dy) : 0;
     const acc = stot > 0 ? sm / stot : 0;
     S.graded = true;
-    const cs = corr.toFixed(2), as = Math.round(acc * 100);
-    if (corr >= 0.72 && acc >= 0.72) {
-      setFb('ok', '<b>🎉 滿分等級！波形趨勢與正負號超精準（相關係數 ' + cs + '｜正負命中 ' + as + '%）</b>虛線已疊上標準答案供你比對。' + p.rubric);
-    } else if (corr <= -0.60) {
-      setFb('warn', '<b>💡 形狀抓對了，但是正負號剛好畫反囉！（相關係數 ' + cs + '）</b>你的「波峰對零點」非常正確，只差在冷次定律的<strong>負號反相</strong>！看一眼下圖虛線解答與上方的符號提醒，再畫一次就能拿滿分。');
-    } else if (Math.abs(corr) >= 0.35) {
-      setFb('info', '<b>👍 方向感不錯，相位再對齊一點！（相關係數 ' + cs + '｜正負命中 ' + as + '%）</b>記得先垂直往下把上圖的<strong>波峰／波谷</strong>對到下圖的<strong>零點</strong>，再用平滑曲線連起來。' + p.rubric);
-    } else {
-      setFb('warn', '<b>再試一次！關鍵秘訣：不要照抄原圖形狀（相關係數 ' + cs + '）</b>標準答案（綠色虛線）已經疊出來給你看。記住口訣：<strong>山頂平平的(斜率=0) → 電流一定是 0！</strong>');
-    }
+    if (corr >= 0.72 && acc >= 0.72) setFb('ok', '<b>✓ 對了</b>形狀和正負都對。');
+    else if (corr <= -0.60) setFb('warn', '<b>形狀對，正負反了</b>挑一段上坡，重判一次正負。');
+    else if (Math.abs(corr) >= 0.35) setFb('info', '<b>零點沒對齊</b>上圖的波峰、波谷往下對到 I = 0，再連起來。');
+    else setFb('warn', '<b>再一次</b>不要照抄原圖：平的地方 I = 0，最陡的地方 I 最大。');
+    $('rubricBox').open = true;
     E.Bridge.changed();
   }
   function clearDrawing() { S.drawing = []; S.graded = false; setFb('', ''); E.Bridge.changed(); }
@@ -434,7 +419,8 @@ ol.steps li { margin: 3px 0; }
     const p = P();
     $('preset').value = key;
     $('signNote').textContent = p.signNote;
-    $('rubric').innerHTML = p.rubric;
+    $('rubric').textContent = p.rubric;
+    $('rubricBox').open = false;
     $('negWrap').hidden = key !== '114e2';
     syncScrub(); writeHash(); E.Bridge.changed();
   }
@@ -445,7 +431,7 @@ ol.steps li { margin: 3px 0; }
     $('drawBox').hidden = S.mode !== 'draw';
     writeHash(); E.Bridge.changed();
   }
-  function writeHash() { E.writeHash({ p: S.key, m: S.mode === 'draw' ? 'draw' : '' }); }
+  function writeHash() { E.writeHash({ p: S.key, m: S.mode === 'draw' ? 'draw' : '', g: S.guides ? '' : '0' }); }
   function syncScrub() { $('scrub').value = Math.round(S.tn * 1000); }
   function setPlaying(v) { S.playing = v; $('btnPlay').textContent = v ? '⏸' : '▶'; }
 
@@ -505,6 +491,7 @@ ol.steps li { margin: 3px 0; }
   // ---------- 控制 ----------
   $('preset').addEventListener('change', (e) => setPreset(e.target.value));
   $('neg').addEventListener('change', (e) => { S.neg = e.target.checked; S.graded = false; setFb('', ''); E.Bridge.changed(); });
+  $('guides').addEventListener('change', (e) => { S.guides = e.target.checked; writeHash(); E.Bridge.changed(); });
   $('btnClear').addEventListener('click', clearDrawing);
   $('btnGrade').addEventListener('click', grade);
   $('btnPlay').addEventListener('click', () => { setPlaying(!S.playing); E.Bridge.changed(); });
@@ -537,11 +524,12 @@ ol.steps li { margin: 3px 0; }
   E.Bridge.register({
     id: 'gsat-em/slope',
     canvas: canvas,
-    getState: () => ({ preset: S.key, mode: S.mode, t: +S.tn.toFixed(3), playing: S.playing, neg114: S.neg, drawing: packDrawing(), graded: S.graded }),
+    getState: () => ({ preset: S.key, mode: S.mode, t: +S.tn.toFixed(3), playing: S.playing, neg114: S.neg, guides: S.guides, drawing: packDrawing(), graded: S.graded }),
     setState: (s) => {
       if (s.preset && s.preset !== S.key && PRESETS[s.preset]) setPreset(s.preset);
       if (s.mode && s.mode !== S.mode) setMode(s.mode);
       if (typeof s.neg114 === 'boolean') { S.neg = s.neg114; $('neg').checked = s.neg114; }
+      if (typeof s.guides === 'boolean') { S.guides = s.guides; $('guides').checked = s.guides; }
       if (typeof s.t === 'number') { S.tn = Math.max(0, Math.min(1, s.t)); syncScrub(); }
       if (typeof s.playing === 'boolean') setPlaying(s.playing);
       if (Array.isArray(s.drawing)) {
@@ -555,7 +543,7 @@ ol.steps li { margin: 3px 0; }
     describe: () => {
       const p = P(), t = tNow(), sn = p.topDeriv(t) / p.maxAbsDeriv, b = botN(t), st = slopeState(sn);
       const cur = Math.abs(b) > 0.08 ? '感應電流約 ' + Math.round(Math.abs(b) * 100) + '%（' + (b > 0 ? '正' : '負') + '方向）' : '感應電流為 0';
-      return '圖形斜率轉換器「' + p.name + '」' + (S.mode === 'draw' ? '（學生作圖模式）' : '') + '：t = ' + fmtT(t) + '，原圖' + st.text.replace(/（.*$/, '') + '，' + cur + '。';
+      return '圖形題「' + p.name + '」' + (S.mode === 'draw' ? '（作圖模式）' : '') + '：t = ' + fmtT(t) + '，原圖' + st.text.replace(/（.*$/, '') + '，' + cur + '。';
     },
   });
 
@@ -584,6 +572,7 @@ ol.steps li { margin: 3px 0; }
 
   const h0 = E.readHash();
   setPreset(PRESETS[h0.p] ? h0.p : '113e2');
+  if (h0.g === '0') { S.guides = false; $('guides').checked = false; }
   if (h0.m === 'draw') setMode('draw');
   setPlaying(false);
   UI.watchResize(stage, canvas, draw);

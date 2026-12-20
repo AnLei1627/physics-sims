@@ -252,3 +252,10 @@ label.chk { display: flex; align-items: center; gap: 6px; font-size: 13px; color
 .seg.wide { display: flex; }
 .seg.wide button { flex: 1 1 auto; }
 .seg button[aria-pressed="true"].danger { background: var(--warn); color: #fff; }
+
+/* 側欄文字收合（em-ui.js foldPanelText）與 slope 的答案區 */
+details.fold > summary, #rubricBox > summary {
+  cursor: pointer; font-size: 12px; font-weight: 650; color: var(--muted);
+  letter-spacing: .04em; padding: 4px 0; list-style-position: inside;
+}
+details.fold[open] > summary, #rubricBox[open] > summary { margin-bottom: 6px; }

@@ -126,6 +126,29 @@
     e.source.postMessage({ type: 'sim:reply', id: d.id, ok: ok, result: result }, e.origin);
   });
 
+  /** 側欄文字預設收起來：老師在旁邊講，畫面只留控制項和「此刻」。
+   *  「重點／口訣」整段收成一行，點了才展開；「色碼」留色點，說明文字收起來。 */
+  function foldPanelText() {
+    document.querySelectorAll('.panel section.sec').forEach((sec) => {
+      const h = sec.querySelector('h3');
+      if (!h) return;
+      const title = h.textContent.trim();
+      const whole = /^(重點|秒殺口訣)/.test(title) && !sec.querySelector('input, select, button');   // 有控制項的段落不收
+      if (!whole && title !== '色碼') return;
+      const move = Array.from(sec.children).filter((el) => el !== h && (whole || !el.classList.contains('legend')));
+      if (!move.length) return;
+      const d = document.createElement('details');
+      d.className = 'fold';
+      const sum = document.createElement('summary');
+      sum.textContent = whole ? title : '記號說明';
+      d.appendChild(sum);
+      move.forEach((el) => d.appendChild(el));
+      sec.appendChild(d);
+      if (whole) h.remove();
+    });
+  }
+  foldPanelText();
+
   /** 共用的快捷鍵：P 收參數、T 換主題；其餘交給各頁 */
   function wireCommonKeys(onTheme) {
     global.addEventListener('keydown', (e) => {
