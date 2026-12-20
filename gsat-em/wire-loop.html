@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>長直導線旁的線圈</title>
+<link rel="stylesheet" href="sim.css">
+</head>
+<body>
+<div class="app" id="app">
+  <header class="bar">
+    <div class="title"><a class="back" href="./">電磁感應</a>　長直導線旁的線圈<small>I 變大 → ⊗ 變多 → 逆時針；I 不變 → 沒有電流</small></div>
+    <span class="badge" id="badge">穩定 → I感 = 0</span>
+    <button type="button" class="btn" id="btnPanel">⚙ 收起參數</button>
+    <button type="button" class="btn icon" id="btnTheme" title="切換深色／淺色（T）">🌓</button>
+  </header>
+  <main class="stage" id="stage"><canvas id="cv" aria-label="水平長直導線通向右電流，下方圓形線圈感應電流"></canvas></main>
+  <div class="trans">
+    <button type="button" class="btn icon" id="btnReset" title="重置（Home）">⏮</button>
+    <button type="button" class="btn" id="btnUp" title="電流變大（↑）">↗ 變大</button>
+    <button type="button" class="btn" id="btnHold" title="穩定不變（空白鍵）">━ 穩定</button>
+    <button type="button" class="btn" id="btnDown" title="電流變小（↓）">↘ 變小</button>
+    <span class="hintline">或直接拖右邊的 I 滑桿</span>
+  </div>
+  <aside class="panel">
+    <div class="panel-inner">
+      <section class="sec">
+        <h3>參數</h3>
+        <div class="param">
+          <span class="lab">導線電流 I（向右）</span>
+          <span class="val"><span id="iVal">5.0</span> A</span>
+          <input id="iSlider" type="range" min="0" max="10" step="0.1" value="5" aria-label="導線電流">
+        </div>
+        <p class="keyline">按鈕會以 2.2 A/s 的速率讓 I 變大或變小；拖滑桿也一樣會改變 I。</p>
+      </section>
+      <section class="sec">
+        <h3>此刻</h3>
+        <div class="kv">
+          <div><small>I 的變化</small><span class="big" id="roTrend">不變</span></div>
+          <div><small>線圈感應電流</small><span class="big" id="roInd">0</span></div>
+        </div>
+        <p class="keyline" id="roSop">I 穩定 → 線圈裡的 ⊗ 數量不變 → 沒有感應電流。</p>
+      </section>
+      <section class="sec">
+        <h3>色碼</h3>
+        <div class="legend">
+          <span><i class="c-bo"></i>原磁場 B原</span><span><i class="c-bi"></i>感應磁場 B感</span><span><i class="c-ii"></i>感應電流 I</span>
+        </div>
+        <p class="keyline">⊗ 入紙面　⊙ 出紙面。⊗ 越大越濃＝磁場越強（離導線越遠越弱）。</p>
+      </section>
+      <section class="sec">
+        <h3>重點</h3>
+        <ul class="notes">
+          <li>先比右手：電流向右，導線<b>下方</b>的磁場是 ⊗（入紙面），上方是 ⊙。</li>
+          <li>I 變大：⊗ 變多 → B感 ⊙ 反方向抵消 → 逆時針（看得到大拇指）。</li>
+          <li>I 變小：⊗ 變少 → B感 ⊗ 同方向補足 → 順時針（看到小拇指）。</li>
+          <li>I 再大，只要不變，線圈就沒有電流：要的是「變化」，不是「很強」。</li>
+        </ul>
+      </section>
+      <details class="keys"><summary>快捷鍵</summary>
+        <ul><li><kbd>↑</kbd> 變大　<kbd>↓</kbd> 變小　<kbd>空白</kbd> 穩定</li><li><kbd>Home</kbd> 重置</li><li><kbd>P</kbd> 收起參數</li><li><kbd>T</kbd> 深色／淺色</li></ul>
+      </details>
+    </div>
+  </aside>
+</div>
+<script src="sim-ui.js"></script>
+<script src="em-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  const UI = SimUI, E = EMUI;
+  const canvas = document.getElementById('cv');
+  const stage = document.getElementById('stage');
+  const $ = (id) => document.getElementById(id);
+  const RATE = 2.2;   // A/s
+  // ind > 0 表示逆時針
+  const S = { I: 5, prevI: 5, mode: 'hold', ind: 0, phase: 0 };
+  let last = 0;
+
+  function step(dt) {
+    if (S.mode === 'up') {
+      S.I += RATE * dt;
+      if (S.I >= 10) { S.I = 10; S.mode = 'hold'; syncHash(); }
+    } else if (S.mode === 'down') {
+      S.I -= RATE * dt;
+      if (S.I <= 0) { S.I = 0; S.mode = 'hold'; syncHash(); }
+    }
+    const dIdt = (S.I - S.prevI) / Math.max(dt, 0.01);
+    S.prevI = S.I;
+    const target = dIdt * 0.45;            // I 變大（⊗ 增加）→ 逆時針（正）
+    S.ind += (target - S.ind) * Math.min(1, dt * 10);
+    if (Math.abs(S.ind) < 1e-4) S.ind = 0;
+    S.phase += Math.abs(S.ind) * dt * 0.9;
+  }
+
+  function draw() {
+    const P = UI.beginFrame(canvas);
+    if (!P) return;
+    const C = E.colors(), pal = P.pal, u = P.u, w = P.w, h = P.h;
+    const wy = 0.2 * h;
+
+    // 導線
+    P.line(18 * u, wy, w - 18 * u, wy, { color: C.wire, width: 7, cap: 'butt' });
+    if (S.I > 0.1) {
+      const L = (50 + S.I * 9) * u;
+      P.arrow(w / 2 - L / 2, wy - 18 * u, w / 2 + L / 2, wy - 18 * u, { color: C.bo, width: 3.5, head: 11 });
+    }
+    P.text(w / 2, wy - 40 * u, '長直導線 I = ' + S.I.toFixed(1) + ' A（向右）', { size: 14, weight: 700, color: C.bo, align: 'center' });
+    // 上方 ⊙（淡）
+    const colsUp = Math.max(4, Math.round((w - 120 * u) / (70 * u)));
+    for (let c = 0; c < colsUp; c++) {
+      const gx = 60 * u + c / (colsUp - 1) * (w - 120 * u);
+      if (Math.abs(gx - w / 2) < 170 * u) continue;
+      E.fieldMark(P, gx, wy - 22 * u, 'out', 6 * u, C.bo, Math.max(0.08, S.I / 10 * 0.6));
+    }
+    // 下方 ⊗：越遠越弱
+    const rows = 4, cols = Math.max(5, Math.round((w - 120 * u) / (56 * u)));
+    for (let r = 0; r < rows; r++) {
+      const gy = wy + (0.1 + r * 0.17) * h;
+      const decay = 1 / (1 + r * 0.45);
+      for (let c = 0; c < cols; c++) {
+        const gx = 60 * u + c / (cols - 1) * (w - 120 * u);
+        E.fieldMark(P, gx, gy, 'in', (4 + decay * 5) * u, C.bo, Math.max(0.08, S.I / 10 * decay * 0.9));
+      }
+    }
+    P.text(w - 20 * u, wy + 18 * u, '導線下方 B原 ⊗', { size: 12, weight: 650, color: C.bo, align: 'right' });
+
+    // 圓形線圈
+    const cx = w / 2, cy = 0.63 * h, r = 0.2 * h;
+    const active = Math.abs(S.ind) > 0.08, ccw = S.ind > 0;
+    P.circle(cx, cy, r, { color: active ? C.ii : C.wire, width: 5 });
+    if (active) {
+      E.fieldMark(P, cx, cy, ccw ? 'out' : 'in', 15 * u, C.bi, 0.95);
+      P.text(cx, cy + 32 * u, ccw ? 'B感 ⊙（抵消）' : 'B感 ⊗（補足）', { size: 13, weight: 700, color: C.bi, align: 'center' });
+      for (let i = 0; i < 6; i++) {
+        // 角度 a 增加＝畫面上順時針；逆時針時往角度減少的方向走
+        const a = i * Math.PI / 3 + (ccw ? -S.phase : S.phase);
+        const px = cx + r * Math.cos(a), py = cy + r * Math.sin(a);
+        E.chevron(P, px, py, a + (ccw ? -Math.PI / 2 : Math.PI / 2), 8, C.ii);
+      }
+      P.text(cx + r + 14 * u, cy, ccw ? '逆時針 ↺' : '順時針 ↻', { size: 15, weight: 750, color: C.ii });
+    } else {
+      P.text(cx + r + 14 * u, cy, '無感應電流', { size: 14, weight: 600, color: pal.muted });
+    }
+  }
+
+  function readouts() {
+    const active = Math.abs(S.ind) > 0.08, ccw = S.ind > 0;
+    const trend = S.mode === 'up' ? '變大 ↗' : S.mode === 'down' ? '變小 ↘' : (active ? '在變' : '不變');
+    $('roTrend').textContent = trend;
+    $('roInd').textContent = active ? (ccw ? '逆時針 ↺' : '順時針 ↻') : '0';
+    $('iVal').textContent = S.I.toFixed(1);
+    if (document.activeElement !== $('iSlider')) $('iSlider').value = S.I;
+    let badge, cls, sop;
+    if (!active) { badge = '穩定 → I感 = 0'; cls = ''; sop = 'I 穩定 → 線圈裡的 ⊗ 數量不變 → 沒有感應電流。'; }
+    else if (ccw) { badge = '⊗ 變多 → 逆時針'; cls = 'ok'; sop = 'I 變大 → 下方 ⊗ 變多 → 產生 ⊙ 反方向抵消 → 逆時針（看大拇指）。'; }
+    else { badge = '⊗ 變少 → 順時針'; cls = 'ok'; sop = 'I 變小 → 下方 ⊗ 變少 → 產生 ⊗ 同方向補足 → 順時針（看小拇指）。'; }
+    if ($('badge').textContent !== badge) {
+      $('badge').textContent = badge; $('badge').className = 'badge ' + cls; $('roSop').textContent = sop;
+    }
+  }
+
+  function tick(now) {
+    const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
+    last = now;
+    step(dt); draw(); readouts();
+    requestAnimationFrame(tick);
+  }
+
+  function setMode(m) {
+    if (m === 'up' && S.I > 8.5) { S.I = 1.5; S.prevI = S.I; }
+    if (m === 'down' && S.I < 1.5) { S.I = 9; S.prevI = S.I; }
+    S.mode = m;
+    syncHash(); E.Bridge.changed();
+  }
+  function syncHash() { E.writeHash({ p: S.mode === 'hold' ? '' : S.mode }); }
+  function reset() { S.I = 5; S.prevI = 5; S.mode = 'hold'; S.ind = 0; syncHash(); E.Bridge.changed(); }
+
+  $('btnUp').addEventListener('click', () => setMode('up'));
+  $('btnHold').addEventListener('click', () => setMode('hold'));
+  $('btnDown').addEventListener('click', () => setMode('down'));
+  $('btnReset').addEventListener('click', reset);
+  $('iSlider').addEventListener('input', (e) => { S.mode = 'hold'; S.I = parseFloat(e.target.value); syncHash(); E.Bridge.changed(); });
+  $('btnTheme').addEventListener('click', () => { UI.cycleTheme(); draw(); });
+  UI.wirePanel($('btnPanel'), $('app'));
+  E.wireCommonKeys(draw);
+  addEventListener('keydown', (e) => {
+    if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+    if (e.key === 'ArrowUp') { e.preventDefault(); setMode('up'); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); setMode('down'); }
+    else if (e.key === ' ') { e.preventDefault(); setMode('hold'); }
+    else if (e.key === 'Home') { e.preventDefault(); reset(); }
+  });
+
+  E.Bridge.register({
+    id: 'gsat-em/wire-loop',
+    canvas: canvas,
+    getState: () => ({ I: +S.I.toFixed(2), mode: S.mode }),
+    setState: (s) => {
+      if (typeof s.I === 'number') { S.I = Math.max(0, Math.min(10, s.I)); S.prevI = S.I; }
+      if (s.mode === 'up' || s.mode === 'down' || s.mode === 'hold') { S.mode = s.mode; syncHash(); }
+    },
+    describe: () => {
+      const active = Math.abs(S.ind) > 0.08;
+      return '水平長直導線通向右電流 ' + S.I.toFixed(1) + ' A，電流' + (S.mode === 'up' ? '正在變大' : S.mode === 'down' ? '正在變小' : '保持不變') +
+        '；下方圓形線圈的感應電流' + (active ? (S.ind > 0 ? '為逆時針' : '為順時針') : '為零') + '。';
+    },
+  });
+
+  // ---------- 自我檢查（方向） ----------
+  (function selfCheck() {
+    const err = [];
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    // 物理座標：x 向右、y 向上、z 出紙面。電流 +x，導線下方的點 r̂ = −y → B ∝ dl × r̂
+    const B = cross([1, 0, 0], [0, -1, 0]);
+    if (!(B[2] < 0)) err.push('導線下方的磁場應該是 ⊗（−z）');
+    // ⊗ 增加 → 感應磁場 +z（⊙）→ 由上往紙面看是逆時針
+    const induced = -Math.sign(B[2]);   // 磁通量 |B| 增加時反抗
+    if (induced !== 1) err.push('I 變大時感應磁場應該是 ⊙');
+    UI.reportCheck(err);
+  })();
+
+  const h0 = E.readHash();
+  if (h0.p === 'up' || h0.p === 'down' || h0.p === 'hold') { S.mode = h0.p; }
+  UI.watchResize(stage, canvas, draw);
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

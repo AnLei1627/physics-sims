@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>磁鐵落銅管</title>
+<link rel="stylesheet" href="sim.css">
+</head>
+<body>
+<div class="app" id="app">
+  <header class="bar">
+    <div class="title"><a class="back" href="./">電磁感應</a>　磁鐵落銅管 vs 塑膠管<small>上拉下擋 → a &lt; g，最後等速</small></div>
+    <span class="badge" id="badge">準備釋放</span>
+    <button type="button" class="btn" id="btnPanel">⚙ 收起參數</button>
+    <button type="button" class="btn icon" id="btnTheme" title="切換深色／淺色（T）">🌓</button>
+  </header>
+  <main class="stage" id="stage"><canvas id="cv" aria-label="兩根直立管子，N 極朝下的磁鐵同時從頂端放下，銅管裡的落得慢"></canvas></main>
+  <div class="trans">
+    <button type="button" class="btn icon" id="btnReset" title="回到開始（Home）">⏮</button>
+    <button type="button" class="btn icon primary" id="btnPlay" title="播放／暫停（空白鍵）">▶</button>
+    <div class="scrub"><input id="scrub" type="range" min="0" max="1000" step="1" value="0" aria-label="時間"></div>
+    <span class="time" id="timeLab">t = 0.00 s</span>
+    <select id="speed" aria-label="播放速度">
+      <option value="0.25">0.25×</option>
+      <option value="0.5">0.5×</option>
+      <option value="1" selected>1×</option>
+    </select>
+  </div>
+  <aside class="panel">
+    <div class="panel-inner">
+      <section class="sec">
+        <h3>此刻</h3>
+        <div class="kv">
+          <div><small>塑膠管 a</small><span class="big" id="roAP">g</span></div>
+          <div><small>銅管 a</small><span class="big" id="roAC">g</span></div>
+          <div><small>塑膠管 v（管長/s）</small><span class="big" id="roVP">0</span></div>
+          <div><small>銅管 v（÷終端速度）</small><span class="big" id="roVC">0</span></div>
+        </div>
+        <p class="keyline" id="roSop">兩顆磁鐵同時從靜止放手。</p>
+        <label class="chk"><input type="checkbox" id="forces" checked> 顯示銅管磁鐵受力（重力、磁力）</label>
+        <label class="chk"><input type="checkbox" id="rings" checked> 顯示感應電流環與朝向磁鐵那一面的極性</label>
+      </section>
+      <section class="sec">
+        <h3>秒殺口訣：上拉下擋</h3>
+        <p class="keyline">磁鐵（N 極朝下）往下掉時，銅管可以看成一圈一圈的線圈：</p>
+        <ul class="notes">
+          <li><b>下方</b>的環：向下的磁力線<b>變多</b> → 感應磁場向上 → 環的<b>上面是 N 極</b>，擋住磁鐵下端的 N（同極相斥）。</li>
+          <li><b>上方</b>的環：向下的磁力線<b>變少</b> → 感應磁場向下（補足）→ 環的<b>下面是 N 極</b>，吸住磁鐵上端的 S（異極相吸）。</li>
+          <li>兩個環朝向磁鐵的那一面都是 N：一個擋、一個拉，磁力都向上 → a &lt; g。</li>
+          <li>落得越快、感應電流越大、磁力越大；磁力長到等於重力時 a = 0，以<b>終端速度</b>等速落下。</li>
+          <li>塑膠不導電，沒有感應電流，就是自由落體 a = g。</li>
+        </ul>
+      </section>
+      <section class="sec">
+        <h3>色碼</h3>
+        <div class="legend">
+          <span><i class="c-ii"></i>感應電流環</span><span><i class="c-fm"></i>磁力（向上）</span><span><i class="c-fe"></i>重力</span>
+        </div>
+        <p class="keyline">簡化模型：銅管的磁阻力跟速度成正比（F = kv），所以 a = g − kv。</p>
+      </section>
+      <details class="keys"><summary>快捷鍵</summary>
+        <ul><li><kbd>空白</kbd> 播放／暫停</li><li><kbd>←</kbd> <kbd>→</kbd> 逐格</li><li><kbd>Home</kbd> 回到開始</li><li><kbd>P</kbd> 收起參數</li><li><kbd>T</kbd> 深色／淺色</li></ul>
+      </details>
+    </div>
+  </aside>
+</div>
+<script src="sim-ui.js"></script>
+<script src="em-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  const UI = SimUI, E = EMUI;
+  const canvas = document.getElementById('cv');
+  const stage = document.getElementById('stage');
+  const $ = (id) => document.getElementById(id);
+
+  // 長度單位：管長 = 1。原本的設定 g = 240 px/s²、管長 ≈ 217 px、k = 4.2 /s
+  const G = 240 / 217, K = 4.2, VT = G / K;
+  const MH = 0.13;              // 磁鐵高（佔管長）
+  const YEND = 1 - MH;          // 磁鐵底碰到管底時，磁鐵頂端的位置
+  const S = { t: 0, playing: false, speed: 1, forces: true, rings: true };
+  let last = 0;
+
+  // ---------- 物理（解析解，所以可以拖時間） ----------
+  function freeAt(t) {
+    const tEnd = Math.sqrt(2 * YEND / G);
+    if (t >= tEnd) return { y: YEND, v: 0, a: 0, done: true, tEnd: tEnd };
+    return { y: 0.5 * G * t * t, v: G * t, a: G, done: false, tEnd: tEnd };
+  }
+  function copperY(t) { return VT * (t - (1 - Math.exp(-K * t)) / K); }
+  const T_COP = (function () {   // 二分法找銅管落地時間
+    let lo = 0, hi = 30;
+    for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (copperY(m) < YEND) lo = m; else hi = m; }
+    return hi;
+  })();
+  function copperAt(t) {
+    if (t >= T_COP) return { y: YEND, v: 0, a: 0, done: true };
+    const v = VT * (1 - Math.exp(-K * t));
+    return { y: copperY(t), v: v, a: G - K * v, done: false };
+  }
+  function duration() { return T_COP + 0.4; }
+
+  // 冷次：回傳感應磁場方向（+1 向上、−1 向下）。fieldDir：環所在處磁鐵的磁場方向；increasing：|Φ| 在變大
+  function induced(fieldDir, increasing) { return increasing ? -fieldDir : fieldDir; }
+  // 感應磁場從哪一面穿出，那一面就是 N
+  function faceToward(inducedDir, side) { return (side === 'top') === (inducedDir > 0) ? 'N' : 'S'; }
+  // N 極朝下：磁鐵下方磁場向下（離開 N），磁鐵上方磁場也向下（進入 S）
+  const BELOW = faceToward(induced(-1, true), 'top');      // 下方環朝磁鐵的是上面
+  const ABOVE = faceToward(induced(-1, false), 'bottom');  // 上方環朝磁鐵的是下面
+
+  // ---------- 畫 ----------
+  function draw() {
+    const P = UI.beginFrame(canvas);
+    if (!P) return;
+    const C = E.colors(), pal = P.pal, u = P.u, w = P.w, h = P.h;
+    const top = 0.12 * h, bot = 0.95 * h, L = bot - top, tw = 0.11 * w;
+    const fp = freeAt(S.t), cp = copperAt(S.t);
+
+    function tube(x, label, fill, line) {
+      P.ctx.fillStyle = fill;
+      P.ctx.fillRect(x - tw / 2, top, tw, L);
+      P.roundRect(x - tw / 2, top, tw, L, 2, { color: line, width: 1.5 });
+      P.text(x, top - 14 * u, label, { size: 14, weight: 700, color: pal.ink, align: 'center' });
+    }
+    const xP = 0.17 * w, xC = 0.45 * w;
+    tube(xP, '塑膠管（a = g）', pal.ice, pal.panelLine);
+    tube(xC, '銅管（a < g）', 'rgba(184,115,51,0.22)', '#b87333');
+
+    const mw = tw * 0.62, mh = MH * L;
+    function mag(x, y) { E.magnet(P, x, top + y * L + mh / 2, mw, mh, true, pal); }
+    mag(xP, fp.y);
+    mag(xC, cp.y);
+
+    const ycTop = top + cp.y * L, ycBot = ycTop + mh;
+    const moving = cp.v > 0.02 && !cp.done;
+    if (S.rings && moving) {
+      const k = Math.min(1, cp.v / VT);
+      if (ycTop - top > 18 * u) {
+        P.ctx.save(); P.ctx.globalAlpha = 0.35 + 0.65 * k;
+        drawRing(P, xC, ycTop - 12 * u, tw, C.ii, 'cw');
+        P.ctx.restore();
+        P.text(xC + tw / 2 + 10 * u, ycTop - 12 * u, ABOVE + '（吸住上端 S）', { size: 13, weight: 700, color: C.ii });
+      }
+      if (bot - ycBot > 18 * u) {
+        P.ctx.save(); P.ctx.globalAlpha = 0.35 + 0.65 * k;
+        drawRing(P, xC, ycBot + 12 * u, tw, C.ii, 'ccw');
+        P.ctx.restore();
+        P.text(xC + tw / 2 + 10 * u, ycBot + 12 * u, BELOW + '（擋住下端 N）', { size: 13, weight: 700, color: C.ii });
+      }
+    }
+    if (S.forces) {
+      const cx = xC - tw / 2 - 26 * u, cy = (ycTop + ycBot) / 2, Lg = 0.16 * h;
+      P.arrow(cx, cy, cx, cy + Lg, { color: C.fe, width: 3, head: 9 });
+      P.text(cx - 6 * u, cy + Lg, 'mg', { size: 12, weight: 700, color: C.fe, align: 'right' });
+      const Lm = Lg * (K * cp.v / G);
+      if (Lm > 3 * u) {
+        P.arrow(cx, cy, cx, cy - Lm, { color: C.fm, width: 3, head: 9 });
+        P.text(cx - 6 * u, cy - Lm, 'F磁', { size: 12, weight: 700, color: C.fm, align: 'right' });
+      }
+    }
+    // 落地時間
+    if (fp.done) P.text(xP, top + 16 * u, '✓ ' + fp.tEnd.toFixed(2) + ' s 到底', { size: 12, weight: 700, color: pal.ok, align: 'center' });
+    if (cp.done) P.text(xC, top + 16 * u, '✓ ' + T_COP.toFixed(2) + ' s 到底', { size: 12, weight: 700, color: pal.ok, align: 'center' });
+
+    // 右側 v–t 小圖
+    const gx0 = 0.76 * w, gx1 = w - 16 * u, gy0 = 0.18 * h, gy1 = 0.62 * h;
+    P.roundRect(gx0, gy0, gx1 - gx0, gy1 - gy0, 6, { fill: pal.panel, color: pal.panelLine, width: 1 });
+    P.text(gx0 + 8 * u, gy0 - 10 * u, 'v–t', { size: 12, weight: 700, color: pal.ink2 });
+    const T = duration(), vMax = G * fp.tEnd;
+    const X = (t) => gx0 + 8 * u + t / T * (gx1 - gx0 - 16 * u);
+    const Y = (v) => gy1 - 8 * u - v / vMax * (gy1 - gy0 - 16 * u);
+    P.line(X(0), Y(VT), gx1 - 8 * u, Y(VT), { color: pal.muted, width: 1, dash: [4, 4] });
+    P.text(gx1 - 8 * u, Y(VT) - 8 * u, '終端速度', { size: 10, color: pal.muted, align: 'right' });
+    const ptsP = [], ptsC = [];
+    for (let i = 0; i <= 80; i++) {
+      const t = i / 80 * T;
+      const f = freeAt(t), c = copperAt(t);
+      if (!f.done) ptsP.push({ x: X(t), y: Y(f.v) });
+      if (!c.done) ptsC.push({ x: X(t), y: Y(c.v) });
+    }
+    P.poly(ptsP, { color: pal.ink2, width: 2 });
+    P.poly(ptsC, { color: '#b87333', width: 2.4 });
+    P.line(X(Math.min(S.t, T)), gy0 + 4 * u, X(Math.min(S.t, T)), gy1 - 4 * u, { color: pal.ghost, width: 1, dash: [3, 3] });
+    P.text(gx0 + 8 * u, gy1 + 14 * u, '━ 塑膠（斜直線）', { size: 11, weight: 650, color: pal.ink2 });
+    P.text(gx0 + 8 * u, gy1 + 30 * u, '━ 銅管（趨近等速）', { size: 11, weight: 650, color: '#b87333' });
+  }
+
+  // 用橢圓表示一圈電流；dir 為「由上往下看」的方向（畫面上的橢圓前緣在下方）
+  function drawRing(P, x, y, tw, color, dir) {
+    const ctx = P.ctx, rx = tw / 2 + 4 * P.u, ry = 6 * P.u;
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = color; ctx.lineWidth = 3 * P.u; ctx.stroke();
+    // 前緣（畫面下方那段）由上往下看：逆時針時前緣往右走
+    E.chevron(P, x, y + ry, dir === 'ccw' ? 0 : Math.PI, 7, color);
+  }
+
+  function readouts() {
+    const fp = freeAt(S.t), cp = copperAt(S.t);
+    $('roAP').textContent = fp.done ? '—' : 'g';
+    $('roAC').textContent = cp.done ? '—' : (cp.a / G).toFixed(2) + ' g';
+    $('roVP').textContent = fp.v.toFixed(2);
+    $('roVC').textContent = cp.done ? '—' : (cp.v / VT * 100).toFixed(0) + '%';
+    $('timeLab').textContent = 't = ' + S.t.toFixed(2) + ' s';
+    $('scrub').value = Math.round(S.t / duration() * 1000);
+    let badge, cls, sop;
+    if (S.t === 0) { badge = '準備釋放'; cls = ''; sop = '兩顆磁鐵同時從靜止放手。'; }
+    else if (!fp.done) { badge = '兩顆都在掉'; cls = 'info'; sop = '塑膠管：自由落體。銅管：上拉下擋，a 越來越小。'; }
+    else if (!cp.done) { badge = '塑膠管先到底'; cls = 'ok'; sop = cp.a / G < 0.05 ? '銅管裡的磁鐵已經接近終端速度：磁力 ≈ 重力，等速落下。' : '銅管裡的磁鐵還在加速，但 a < g。'; }
+    else { badge = '都到底了'; cls = 'ok'; sop = '銅管慢了 ' + (T_COP - fp.tEnd).toFixed(2) + ' s 才到底。'; }
+    if ($('badge').textContent !== badge || $('roSop').textContent !== sop) {
+      $('badge').textContent = badge; $('badge').className = 'badge ' + cls; $('roSop').textContent = sop;
+    }
+  }
+
+  function render() { draw(); readouts(); }
+  function tick(now) {
+    if (!S.playing) return;
+    const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
+    last = now;
+    S.t = Math.min(duration(), S.t + dt * S.speed);
+    if (S.t >= duration()) pause();
+    render();
+    if (S.playing) requestAnimationFrame(tick);
+  }
+  function play() {
+    if (S.t >= duration()) S.t = 0;
+    S.playing = true; last = 0; $('btnPlay').textContent = '⏸';
+    requestAnimationFrame(tick); E.Bridge.changed();
+  }
+  function pause() { S.playing = false; $('btnPlay').textContent = '▶'; E.Bridge.changed(); }
+  function seek(t) { S.t = Math.max(0, Math.min(duration(), t)); render(); E.Bridge.changed(); }
+
+  $('btnPlay').addEventListener('click', () => (S.playing ? pause() : play()));
+  $('btnReset').addEventListener('click', () => { pause(); seek(0); });
+  $('scrub').addEventListener('input', (e) => { pause(); seek(e.target.value / 1000 * duration()); });
+  $('speed').addEventListener('change', (e) => { S.speed = parseFloat(e.target.value); E.Bridge.changed(); });
+  $('forces').addEventListener('change', (e) => { S.forces = e.target.checked; render(); E.Bridge.changed(); });
+  $('rings').addEventListener('change', (e) => { S.rings = e.target.checked; render(); E.Bridge.changed(); });
+  $('btnTheme').addEventListener('click', () => { UI.cycleTheme(); render(); });
+  UI.wirePanel($('btnPanel'), $('app'));
+  E.wireCommonKeys(render);
+  addEventListener('keydown', (e) => {
+    if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+    if (e.key === ' ') { e.preventDefault(); S.playing ? pause() : play(); }
+    else if (e.key === 'Home') { e.preventDefault(); pause(); seek(0); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); pause(); seek(S.t + 0.05); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); pause(); seek(S.t - 0.05); }
+  });
+
+  E.Bridge.register({
+    id: 'gsat-em/magnet-tube',
+    canvas: canvas,
+    getState: () => ({ t: +S.t.toFixed(3), playing: S.playing, speed: S.speed, forces: S.forces, rings: S.rings }),
+    setState: (s) => {
+      if (typeof s.forces === 'boolean') { S.forces = s.forces; $('forces').checked = s.forces; }
+      if (typeof s.rings === 'boolean') { S.rings = s.rings; $('rings').checked = s.rings; }
+      if (typeof s.speed === 'number') { S.speed = s.speed; $('speed').value = String(s.speed); }
+      if (typeof s.t === 'number') S.t = Math.max(0, Math.min(duration(), s.t));
+      if (s.playing === true && !S.playing) play();
+      else if (s.playing === false && S.playing) pause();
+      render();
+    },
+    describe: () => {
+      const fp = freeAt(S.t), cp = copperAt(S.t);
+      return 'N 極朝下的磁鐵同時從塑膠管和銅管頂端放下，t = ' + S.t.toFixed(2) + ' s：塑膠管' + (fp.done ? '已到底' : '自由落體中') +
+        '，銅管' + (cp.done ? '已到底' : '中的磁鐵 a = ' + (cp.a / G).toFixed(2) + 'g、速度為終端速度的 ' + Math.round(cp.v / VT * 100) + '%') + '。';
+    },
+  });
+
+  // ---------- 自我檢查 ----------
+  (function selfCheck() {
+    const err = [];
+    if (BELOW !== 'N') err.push('下方環朝磁鐵那一面應該是 N');
+    if (ABOVE !== 'N') err.push('上方環朝磁鐵那一面應該是 N');
+    if (!(T_COP > freeAt(0).tEnd)) err.push('銅管應該比較慢到底');
+    if (Math.abs(copperY(T_COP) - YEND) > 1e-6) err.push('銅管落地時間解錯');
+    const c = copperAt(T_COP * 0.9);
+    if (!(c.a < G && c.a >= 0)) err.push('銅管加速度應該在 0 和 g 之間');
+    UI.reportCheck(err);
+  })();
+
+  UI.watchResize(stage, canvas, render);
+})();
+</script>
+</body>
+</html>

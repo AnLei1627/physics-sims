@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>磁鐵掠過螺線管與電子秤</title>
+<link rel="stylesheet" href="sim.css">
+</head>
+<body>
+<div class="app" id="app">
+  <header class="bar">
+    <div class="title"><a class="back" href="./">電磁感應</a>　磁鐵掠過螺線管與電子秤<small>113-E4 #2：靠近排斥讀數↑，離開吸引讀數↓</small></div>
+    <span class="badge" id="badge">基準 100.0 g</span>
+    <button type="button" class="btn" id="btnPanel">⚙ 收起參數</button>
+    <button type="button" class="btn icon" id="btnTheme" title="切換深色／淺色（T）">🌓</button>
+  </header>
+  <main class="stage" id="stage"><canvas id="cv" aria-label="圓盤邊緣 N 極朝下的磁鐵轉過放在電子秤上的螺線管上方，下方畫電子秤讀數"></canvas></main>
+  <div class="trans">
+    <button type="button" class="btn icon" id="btnReset" title="重置（Home）">⏮</button>
+    <button type="button" class="btn icon primary" id="btnPlay" title="播放／暫停（空白鍵）">⏸</button>
+    <span class="seg" id="dirSeg">
+      <button type="button" data-v="cw" aria-pressed="true">↻ 順時針</button>
+      <button type="button" data-v="ccw" aria-pressed="false">↺ 逆時針</button>
+    </span>
+    <span class="hintline">圓盤轉向（由上往下看）</span>
+  </div>
+  <aside class="panel">
+    <div class="panel-inner">
+      <section class="sec">
+        <h3>參數</h3>
+        <div class="param">
+          <span class="lab">轉速</span>
+          <span class="val"><span data-for="speed">1.0</span>×</span>
+          <input id="speed" type="range" min="0.3" max="2" step="0.1" value="1" aria-label="轉速">
+        </div>
+        <label class="chk"><input type="checkbox" id="scope" checked> 顯示讀數隨時間變化</label>
+      </section>
+      <section class="sec">
+        <h3>此刻</h3>
+        <div class="kv">
+          <div><small>電子秤讀數</small><span class="big" id="roW">100.0 g</span></div>
+          <div><small>螺線管電流（由上往下看）</small><span class="big" id="roI">0</span></div>
+        </div>
+        <p class="keyline" id="roSop">磁鐵離螺線管很遠，讀數就是螺線管本身的重量。</p>
+      </section>
+      <section class="sec">
+        <h3>色碼</h3>
+        <div class="legend">
+          <span><i class="c-ii"></i>感應電流</span><span><i class="c-bi"></i>螺線管上端的感應極性</span><span><i class="c-fm"></i>磁鐵對螺線管的力</span>
+        </div>
+      </section>
+      <section class="sec">
+        <h3>重點</h3>
+        <ul class="notes">
+          <li>磁鐵 N 極朝下。<b>靠近</b>螺線管上方：向下的磁力線變多 → 感應磁場向上 → 螺線管上端是 N，跟磁鐵的 N 相斥 → 螺線管被往下推 → 讀數<b>增加</b>。由上往下看電流是<b>逆時針</b>。</li>
+          <li><b>離開</b>：向下的磁力線變少 → 感應磁場向下補足 → 螺線管上端是 S，吸住磁鐵的 N → 螺線管被往上拉 → 讀數<b>減少</b>。電流<b>順時針</b>。</li>
+          <li>靠近或離開看的是「磁鐵跟螺線管的距離在變小還是變大」，跟圓盤順時針還是逆時針轉無關；轉向只決定磁鐵從哪一邊進來。</li>
+          <li>磁鐵正好在正上方的那一瞬間，距離不變 → 電流 0、讀數回到基準。</li>
+        </ul>
+      </section>
+      <details class="keys"><summary>快捷鍵</summary>
+        <ul><li><kbd>空白</kbd> 播放／暫停</li><li><kbd>Home</kbd> 重置</li><li><kbd>P</kbd> 收起參數</li><li><kbd>T</kbd> 深色／淺色</li></ul>
+      </details>
+    </div>
+  </aside>
+</div>
+<script src="sim-ui.js"></script>
+<script src="em-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  const UI = SimUI, E = EMUI;
+  const canvas = document.getElementById('cv');
+  const stage = document.getElementById('stage');
+  const $ = (id) => document.getElementById(id);
+  const OMEGA = 1.15, BASE = 100, PEAK = 8, HIST = 260;
+  const S = { dir: 1, angle: -Math.PI * 0.15, playing: true, speed: 1, scope: true, hist: [] };
+  let last = 0;
+
+  // θ：在畫面上 θ 增加＝順時針（由上往下看也是順時針）。θ = π/2 是最靠近觀察者、正好在螺線管上方
+  function rawDelta(th, dir) {
+    const c = Math.cos(th), s = Math.sin(th);
+    const near = Math.max(0, s) ** 2 * Math.exp(-((c / 0.45) ** 2));
+    // 水平位置 x ∝ cosθ，dx/dt ∝ −sinθ·dir；靠近（x 與 dx/dt 異號）→ 正
+    return -c * (-s * dir) * near;
+  }
+  const RAWMAX = (function () { let m = 0; for (let i = 0; i < 2000; i++) m = Math.max(m, Math.abs(rawDelta(i / 2000 * 2 * Math.PI, 1))); return m; })();
+  function delta(th, dir) { return PEAK * rawDelta(th, dir) / RAWMAX; }
+
+  function step(dt) {
+    if (S.playing) S.angle = (S.angle + S.dir * OMEGA * S.speed * dt) % (2 * Math.PI);
+    S.hist.push(delta(S.angle, S.dir));
+    if (S.hist.length > HIST) S.hist.shift();
+  }
+
+  function draw() {
+    const P = UI.beginFrame(canvas);
+    if (!P) return;
+    const C = E.colors(), pal = P.pal, u = P.u, w = P.w, h = P.h;
+    const sh = S.scope ? 0.7 * h : h;     // 場景高
+    const cx = w / 2, cy = 0.2 * sh, rx = Math.min(0.24 * w, 0.62 * sh), ry = 0.1 * sh;
+    const d = delta(S.angle, S.dir);
+
+    // 螺線管與電子秤
+    const solW = 0.11 * w, solTop = 0.42 * sh, solH = 0.24 * sh, baseY = solTop + solH;
+    const scW = 0.22 * w, scH = 0.13 * sh;
+    P.roundRect(cx - scW / 2, baseY, scW, scH, 6, { fill: pal.ground, color: pal.panelLine, width: 1 });
+    P.roundRect(cx - 0.07 * w, baseY + scH * 0.22, 0.14 * w, scH * 0.56, 4, { fill: '#0f172a' });
+    P.text(cx, baseY + scH / 2, (BASE + d).toFixed(1) + ' g', { size: 15, weight: 750, color: '#34d399', align: 'center', halo: false });
+    P.ctx.fillStyle = pal.panel;
+    P.ctx.fillRect(cx - solW / 2, solTop, solW, solH);
+    const active = Math.abs(d) > 0.4, ccw = d > 0;
+    for (let i = 0; i < 7; i++) {
+      const y = solTop + (i + 0.5) / 7 * solH;
+      P.line(cx - solW / 2 - 3 * u, y, cx + solW / 2 + 3 * u, y, { color: active ? C.ii : '#b87333', width: 3.5 });
+    }
+    P.roundRect(cx - solW / 2, solTop, solW, solH, 2, { color: pal.panelLine, width: 1 });
+    if (active) {
+      // 前面那一段（畫面下方的線）由上往下看：逆時針時往右流
+      E.chevron(P, cx, solTop + solH * 0.93, ccw ? 0 : Math.PI, 8, C.ii);
+      P.text(cx + solW / 2 + 10 * u, solTop + solH * 0.75, ccw ? '電流 ↺ 逆時針' : '電流 ↻ 順時針', { size: 13, weight: 700, color: C.ii });
+      P.text(cx - solW / 2 - 10 * u, solTop + 12 * u, '上端 ' + (ccw ? 'N' : 'S'), { size: 14, weight: 750, color: C.bi, align: 'right' });
+      const L = Math.min(0.2 * sh, Math.abs(d) / PEAK * 0.2 * sh + 10 * u);
+      if (ccw) {
+        P.arrow(cx, solTop + 6 * u, cx, solTop + 6 * u + L, { color: C.fm, width: 4, head: 11 });
+        P.text(cx + solW / 2 + 10 * u, solTop + 12 * u, '被往下推（相斥）', { size: 13, weight: 700, color: C.fm });
+      } else {
+        P.arrow(cx, solTop + 6 * u + L, cx, solTop + 6 * u, { color: C.fm, width: 4, head: 11 });
+        P.text(cx + solW / 2 + 10 * u, solTop + 12 * u, '被往上拉（相吸）', { size: 13, weight: 700, color: C.fm });
+      }
+    }
+    P.text(cx, baseY + scH + 12 * u, '電子秤（基準 100.0 g）', { size: 12, color: pal.muted, align: 'center' });
+
+    // 圓盤（後半圈先畫、磁鐵在後面時被擋）
+    const mx = cx + Math.cos(S.angle) * rx, my = cy + Math.sin(S.angle) * ry;
+    const behind = Math.sin(S.angle) < 0;
+    const mw = 0.035 * w, mh = 0.13 * sh;
+    if (behind) E.magnet(P, mx, my + mh * 0.15, mw, mh, true, pal);
+    P.ctx.save();
+    P.ctx.beginPath();
+    P.ctx.ellipse(cx, cy, rx + 0.03 * w, ry + 0.02 * sh, 0, 0, Math.PI * 2);
+    P.ctx.fillStyle = pal.panel;
+    P.ctx.globalAlpha = 0.85;
+    P.ctx.fill();
+    P.ctx.restore();
+    P.ctx.beginPath();
+    P.ctx.ellipse(cx, cy, rx + 0.03 * w, ry + 0.02 * sh, 0, 0, Math.PI * 2);
+    P.ctx.strokeStyle = pal.grid2; P.ctx.lineWidth = 2 * u; P.ctx.stroke();
+    P.circle(cx, cy, 4 * u, { fill: pal.muted });
+    P.text(cx, cy - 14 * u, S.dir > 0 ? '圓盤 ↻' : '圓盤 ↺', { size: 12, weight: 650, color: pal.ink2, align: 'center' });
+    if (!behind) E.magnet(P, mx, my + mh * 0.15, mw, mh, true, pal);
+
+    if (S.scope) drawScope(P, C, sh);
+  }
+
+  function drawScope(P, C, top) {
+    const pal = P.pal, u = P.u, w = P.w, h = P.h;
+    const x0 = 12 * u, x1 = w - 12 * u, y0 = top + 8 * u, y1 = h - 8 * u;
+    P.roundRect(x0, y0, x1 - x0, y1 - y0, 6, { fill: pal.panel, color: pal.panelLine, width: 1 });
+    const mid = (y0 + y1) / 2 + 6 * u, amp = (y1 - y0) * 0.36;
+    P.line(x0 + 6 * u, mid, x1 - 6 * u, mid, { color: pal.grid2, width: 1 });
+    P.text(x0 + 8 * u, y0 + 11 * u, '━ 讀數 − 100 g（向上＝變重）', { size: 11, weight: 650, color: C.fm });
+    const n = S.hist.length;
+    if (n < 2) return;
+    const dx = (x1 - x0 - 12 * u) / HIST;
+    P.poly(S.hist.map((v, i) => ({ x: x0 + 6 * u + i * dx, y: mid - v / PEAK * amp })), { color: C.fm, width: 2.2 });
+  }
+
+  function readouts() {
+    const d = delta(S.angle, S.dir), active = Math.abs(d) > 0.4, ccw = d > 0;
+    $('roW').textContent = (BASE + d).toFixed(1) + ' g';
+    $('roI').textContent = active ? (ccw ? '逆時針 ↺' : '順時針 ↻') : '0';
+    let badge, cls, sop;
+    if (!active) { badge = '基準 100.0 g'; cls = ''; sop = Math.sin(S.angle) > 0.95 ? '磁鐵正好在正上方：距離瞬間不變 → 電流 0。' : '磁鐵離螺線管很遠，讀數就是螺線管本身的重量。'; }
+    else if (ccw) { badge = '靠近 → 讀數↑'; cls = 'bad'; sop = '靠近：向下磁力線變多 → 上端感應 N 排斥 → 螺線管被往下推，讀數變大。'; }
+    else { badge = '離開 → 讀數↓'; cls = 'info'; sop = '離開：向下磁力線變少 → 上端感應 S 吸引 → 螺線管被往上拉，讀數變小。'; }
+    if ($('badge').textContent !== badge || $('roSop').textContent !== sop) {
+      $('badge').textContent = badge; $('badge').className = 'badge ' + cls; $('roSop').textContent = sop;
+    }
+  }
+
+  function tick(now) {
+    const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
+    last = now;
+    step(dt); draw(); readouts();
+    requestAnimationFrame(tick);
+  }
+
+  const setDirSeg = E.bindSeg('dirSeg', (v) => setDir(v));
+  function setDir(v) {
+    S.dir = v === 'ccw' ? -1 : 1; setDirSeg(v === 'ccw' ? 'ccw' : 'cw');
+    E.writeHash({ p: S.dir < 0 ? 'ccw' : '' }); E.Bridge.changed();
+  }
+  function setPlaying(p) { S.playing = p; $('btnPlay').textContent = p ? '⏸' : '▶'; E.Bridge.changed(); }
+  function reset() { S.angle = S.dir > 0 ? -Math.PI * 0.15 : Math.PI * 1.15; S.hist = []; E.Bridge.changed(); }
+
+  $('btnPlay').addEventListener('click', () => setPlaying(!S.playing));
+  $('btnReset').addEventListener('click', reset);
+  UI.bindRange('speed', (v) => { S.speed = v; E.Bridge.changed(); });
+  $('scope').addEventListener('change', (e) => { S.scope = e.target.checked; E.Bridge.changed(); });
+  $('btnTheme').addEventListener('click', () => { UI.cycleTheme(); draw(); });
+  UI.wirePanel($('btnPanel'), $('app'));
+  E.wireCommonKeys(draw);
+  addEventListener('keydown', (e) => {
+    if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+    if (e.key === ' ') { e.preventDefault(); setPlaying(!S.playing); }
+    else if (e.key === 'Home') { e.preventDefault(); reset(); }
+  });
+
+  E.Bridge.register({
+    id: 'gsat-em/magnet-scale',
+    canvas: canvas,
+    getState: () => ({ dir: S.dir > 0 ? 'cw' : 'ccw', angle: +S.angle.toFixed(3), playing: S.playing, speed: S.speed, scope: S.scope }),
+    setState: (s) => {
+      if (s.dir === 'cw' || s.dir === 'ccw') setDir(s.dir);
+      if (typeof s.angle === 'number') S.angle = s.angle;
+      if (typeof s.speed === 'number') { S.speed = s.speed; $('speed').value = s.speed; $('speed').dispatchEvent(new Event('input')); }
+      if (typeof s.scope === 'boolean') { S.scope = s.scope; $('scope').checked = s.scope; }
+      if (typeof s.playing === 'boolean') setPlaying(s.playing);
+    },
+    describe: () => {
+      const d = delta(S.angle, S.dir);
+      const st = Math.abs(d) <= 0.4 ? '磁鐵不在附近或正在正上方，讀數 100.0 g、沒有感應電流'
+        : d > 0 ? '磁鐵正在靠近，螺線管由上往下看是逆時針電流、被排斥往下推，讀數 ' + (BASE + d).toFixed(1) + ' g'
+        : '磁鐵正在離開，螺線管由上往下看是順時針電流、被吸引往上拉，讀數 ' + (BASE + d).toFixed(1) + ' g';
+      return '圓盤' + (S.dir > 0 ? '順時針' : '逆時針') + '轉，邊緣 N 極朝下的磁鐵掠過電子秤上的螺線管：' + st + '。';
+    },
+  });
+
+  // ---------- 自我檢查 ----------
+  (function selfCheck() {
+    const err = [];
+    // 順時針：θ 從 π/2 前一點往 π/2 走（x 從右邊往中間）→ 靠近 → 讀數增加
+    if (!(delta(Math.PI / 2 - 0.3, 1) > 0)) err.push('順時針靠近時讀數應該增加');
+    if (!(delta(Math.PI / 2 + 0.3, 1) < 0)) err.push('順時針離開時讀數應該減少');
+    if (!(delta(Math.PI / 2 + 0.3, -1) > 0)) err.push('逆時針從左邊靠近時讀數應該增加');
+    if (Math.abs(delta(Math.PI / 2, 1)) > 1e-9) err.push('正上方時讀數應該回到基準');
+    if (Math.abs(delta(-Math.PI / 2, 1)) > 1e-9) err.push('在圓盤後方時應該沒有影響');
+    // 冷次：N 朝下靠近 → 向下 Φ 增加 → 感應向上 → 由上往下看逆時針、上端 N（排斥）
+    UI.reportCheck(err);
+  })();
+
+  const h0 = E.readHash();
+  if (h0.p === 'ccw') { setDir('ccw'); reset(); }
+  UI.watchResize(stage, canvas, draw);
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

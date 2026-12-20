@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>封閉迴路與落下的磁鐵</title>
+<link rel="stylesheet" href="sim.css">
+</head>
+<body>
+<div class="app" id="app">
+  <header class="bar">
+    <div class="title"><a class="back" href="./">電磁感應</a>　封閉迴路與鉛直移動的磁鐵<small>114-E3 #9：來拒去留；對邊電流互斥 ≠ 導體棒怎麼動</small></div>
+    <span class="badge" id="badge">逆時針</span>
+    <button type="button" class="btn" id="btnPanel">⚙ 收起參數</button>
+    <button type="button" class="btn icon" id="btnTheme" title="切換深色／淺色（T）">🌓</button>
+  </header>
+  <main class="stage" id="stage"><canvas id="cv" aria-label="水平面上由四條導線 M、N、P、Q 圍成的封閉迴路，上方磁鐵鉛直靠近或遠離"></canvas></main>
+  <div class="trans">
+    <button type="button" class="btn icon primary" id="btnPlay" title="播放／暫停（空白鍵）">⏸</button>
+    <span class="seg" id="cfgSeg">
+      <button type="button" data-v="n-down" aria-pressed="true">N 極向下靠近</button>
+      <button type="button" data-v="s-down" aria-pressed="false">S 極向下靠近</button>
+      <button type="button" data-v="n-up" aria-pressed="false">N 極朝下、往上遠離</button>
+      <button type="button" data-v="s-up" aria-pressed="false">S 極朝下、往上遠離</button>
+    </span>
+  </div>
+  <aside class="panel">
+    <div class="panel-inner">
+      <section class="sec">
+        <h3>要畫哪些力</h3>
+        <label class="chk"><input type="checkbox" id="mutual" checked> (a) 對邊電流之間的力（灰）</label>
+        <label class="chk"><input type="checkbox" id="magF" checked> (b) 磁鐵磁場對各邊的力（紅）</label>
+        <label class="chk"><input type="checkbox" id="field" checked> 磁鐵在迴路附近的磁場（藍）</label>
+      </section>
+      <section class="sec">
+        <h3>此刻</h3>
+        <div class="kv">
+          <div><small>迴路電流（由上往下看）</small><span class="big" id="roI">逆時針</span></div>
+          <div><small>磁鐵與迴路</small><span class="big" id="roMag">排斥</span></div>
+        </div>
+        <p class="keyline" id="roSop"></p>
+        <p class="keyline" id="roA"></p>
+        <p class="keyline" id="roB"></p>
+      </section>
+      <section class="sec">
+        <h3>色碼</h3>
+        <div class="legend">
+          <span><i class="c-bo"></i>磁鐵的磁場</span><span><i class="c-ii"></i>感應電流</span><span><i class="c-fm"></i>(b) 磁鐵對導線的力</span><span><i style="background:#8c8a83"></i>(a) 對邊互斥</span>
+        </div>
+        <p class="keyline">導線 M//N、P//Q 圍成封閉迴路。畫面是斜上方看下去，上緣是遠的那一邊。</p>
+      </section>
+      <section class="sec">
+        <h3>重點</h3>
+        <ul class="notes">
+          <li>電流方向（由上往下看）：N 極向下靠近 → 向下的磁力線變多 → 感應磁場向上 → 逆時針。S 極靠近、或遠離時，方向跟著翻。</li>
+          <li><b>(a) 對邊電流之間的力</b>：電流在迴路裡繞一圈，M 和 N、P 和 Q 的電流方向永遠相反 → 反向電流<b>互斥</b>。跟 N/S 極、靠近或遠離都無關。題目問「兩對邊導線彼此怎麼作用」答的是這個。</li>
+          <li><b>(b) 磁鐵磁場對各邊的力</b>：磁鐵的磁場在迴路處是斜的（N 極下方往外散開）。靠近時，每一邊都被往<b>內</b>推、整個迴路被往下推：迴路想縮小面積、遠離磁鐵。遠離時反過來：往外、往上。</li>
+          <li>實際上 (b) 比 (a) 大很多。所以導線如果是放在導軌上能滑動的導體棒，磁鐵靠近時它們會<b>互相靠攏</b>（面積變小，反抗磁通量增加），不是被 (a) 推開。兩種問法別混在一起。</li>
+          <li>磁鐵與迴路：靠近就排斥、遠離就吸引（來拒去留），跟朝下的是 N 極還是 S 極無關。所以靠近時磁鐵的加速度 &lt; g。</li>
+        </ul>
+      </section>
+      <details class="keys"><summary>快捷鍵</summary>
+        <ul><li><kbd>1</kbd>–<kbd>4</kbd> 切換情況</li><li><kbd>空白</kbd> 播放／暫停</li><li><kbd>P</kbd> 收起參數</li><li><kbd>T</kbd> 深色／淺色</li></ul>
+      </details>
+    </div>
+  </aside>
+</div>
+<script src="sim-ui.js"></script>
+<script src="em-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  const UI = SimUI, E = EMUI;
+  const canvas = document.getElementById('cv');
+  const stage = document.getElementById('stage');
+  const $ = (id) => document.getElementById(id);
+  const CFGS = ['n-down', 's-down', 'n-up', 's-up'];
+  const S = { cfg: 'n-down', mutual: true, magF: true, field: true, playing: true, phase: 0 };
+  let last = 0;
+
+  // ---------- 物理（由向量算，不寫死） ----------
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  function cfgOf(c) {
+    const nDown = c[0] === 'n', approach = c.endsWith('down');
+    const s = nDown ? -1 : 1;                 // 迴路處磁場的鉛直分量：N 朝下 → 向下（−z）
+    const induced = approach ? -s : s;        // |Φ| 變大 → 反抗；變小 → 補足
+    const ccw = induced > 0;                  // 感應磁場向上（+z）＝由上往下看逆時針
+    // 迴路 +x 那一邊（Q）：逆時針時電流 +y。磁鐵磁場 B = (徑向 −s, 0, s)（N 朝下往外散、S 朝下往內收）
+    const d = ccw ? 1 : -1;
+    const F = cross([0, d, 0], [-s, 0, s]);
+    return { nDown, approach, ccw, inward: F[0] < 0, loopDown: F[2] < 0 };
+  }
+
+  function draw() {
+    const P = UI.beginFrame(canvas);
+    if (!P) return;
+    const C = E.colors(), pal = P.pal, u = P.u, w = P.w, h = P.h;
+    const K = cfgOf(S.cfg);
+    const cx = w / 2, cy = 0.7 * h, hw = Math.min(0.24 * w, 0.42 * h), hh = 0.13 * h;
+    const TL = [cx - hw * 0.78, cy - hh], TR = [cx + hw * 0.78, cy - hh], BR = [cx + hw, cy + hh], BL = [cx - hw, cy + hh];
+
+    // 磁鐵位置：靠近時往下、遠離時往上
+    const mh = 0.17 * h, mw = 0.045 * w;
+    const far = 0.08 * h + mh / 2, near = cy - hh - 0.14 * h - mh / 2;
+    const f = S.phase;
+    const my = K.approach ? far + (near - far) * f : near + (far - near) * f;
+
+    // 磁鐵的磁場（迴路附近）
+    if (S.field) {
+      const tipY = my + mh / 2;
+      for (let i = -2; i <= 2; i++) {
+        const x0 = cx + i * 0.012 * w, y0 = tipY + 6 * u;
+        const x1 = cx + i * 0.07 * w, y1 = cy - hh * 0.2;
+        P.ctx.save(); P.ctx.globalAlpha = 0.55;
+        if (K.nDown) P.arrow(x0, y0, x1, y1, { color: C.bo, width: 1.8, head: 8 });
+        else P.arrow(x1, y1, x0, y0, { color: C.bo, width: 1.8, head: 8 });
+        P.ctx.restore();
+      }
+    }
+
+    // 迴路
+    P.poly([TL, TR, BR, BL].map((p) => ({ x: p[0], y: p[1] })), { close: true, color: C.ii, width: 5 });
+    const sides = [
+      { a: TL, b: TR, name: 'M', lx: 0, ly: -16, out: [0, -1] },
+      { a: BR, b: BL, name: 'N', lx: 0, ly: 18, out: [0, 1] },
+      { a: BL, b: TL, name: 'P', lx: -28, ly: 0, out: [-1, 0] },
+      { a: TR, b: BR, name: 'Q', lx: 28, ly: 0, out: [1, 0] },
+    ];
+    sides.forEach((sd) => {
+      // 逆時針（畫面上）：M 往左、N 往右、P 往下、Q 往上
+      const p1 = K.ccw ? sd.b : sd.a, p2 = K.ccw ? sd.a : sd.b;
+      const mx = (p1[0] + p2[0]) / 2, mY = (p1[1] + p2[1]) / 2;
+      const dx = (p2[0] - p1[0]) * 0.12, dy = (p2[1] - p1[1]) * 0.12;
+      P.arrow(mx - dx, mY - dy, mx + dx, mY + dy, { color: C.ii, width: 3.2, head: 10 });
+      P.text(mx + sd.lx * u * 1.6, mY + sd.ly * u * 1.4, '導線 ' + sd.name, { size: 13, weight: 750, color: pal.ink, align: 'center' });
+    });
+
+    // 力
+    const L = 30 * u;
+    function forceAt(sd, t, dir, color, width) {
+      const x = sd.a[0] + (sd.b[0] - sd.a[0]) * t, y = sd.a[1] + (sd.b[1] - sd.a[1]) * t;
+      const ox = sd.out[0] * dir, oy = sd.out[1] * dir;
+      const st = 4 * u;
+      P.arrow(x + ox * st, y + oy * st, x + ox * (st + L), y + oy * (st + L), { color: color, width: width, head: 9 });
+    }
+    if (S.mutual) sides.forEach((sd) => forceAt(sd, 0.22, 1, pal.muted, 2.6));
+    if (S.magF) sides.forEach((sd) => forceAt(sd, 0.78, K.inward ? -1 : 1, C.fm, 3.2));
+
+    // 磁鐵
+    E.magnet(P, cx, my, mw, mh, K.nDown, pal);
+    const mvx = cx - mw / 2 - 22 * u;
+    P.arrow(mvx, my - (K.approach ? 18 : -18) * u, mvx, my + (K.approach ? 18 : -18) * u, { color: pal.ink2, width: 2.2, head: 8 });
+    P.text(mvx - 8 * u, my, K.approach ? '靠近' : '遠離', { size: 12, weight: 650, color: pal.ink2, align: 'right' });
+    if (S.magF) {
+      const fx = cx + mw / 2 + 22 * u, up = K.loopDown;   // 迴路被往下推 ↔ 磁鐵被往上推（排斥）
+      P.arrow(fx, my + (up ? 16 : -16) * u, fx, my + (up ? -16 : 16) * u, { color: C.fm, width: 3, head: 9 });
+      P.text(fx + 8 * u, my, up ? '磁鐵被往上推（排斥）' : '磁鐵被往下拉（吸引）', { size: 12, weight: 700, color: C.fm });
+    }
+
+    // 圖例（畫布內，截圖也看得懂）
+    let ly = 18 * u;
+    const lx = 14 * u;
+    P.text(lx, ly, (K.ccw ? '感應電流：逆時針（由上往下看）' : '感應電流：順時針（由上往下看）'), { size: 13, weight: 700, color: C.ii });
+    if (S.mutual) { ly += 20 * u; P.text(lx, ly, '灰 (a) 對邊電流互斥', { size: 12, weight: 650, color: pal.muted }); }
+    if (S.magF) { ly += 20 * u; P.text(lx, ly, '紅 (b) 磁鐵對各邊的力：' + (K.inward ? '往內（迴路想縮小）' : '往外（迴路想變大）'), { size: 12, weight: 650, color: C.fm }); }
+  }
+
+  function readouts() {
+    const K = cfgOf(S.cfg);
+    $('roI').textContent = K.ccw ? '逆時針 ↺' : '順時針 ↻';
+    $('roMag').textContent = K.approach ? '排斥' : '吸引';
+    const pole = K.nDown ? 'N' : 'S', dirB = K.nDown ? '向下' : '向上';
+    const sop = pole + ' 極朝下' + (K.approach ? '靠近' : '遠離') + ' → 迴路處' + dirB + '的磁力線' + (K.approach ? '變多' : '變少') +
+      ' → 感應磁場' + ((K.ccw) ? '向上' : '向下') + ' → 由上往下看' + (K.ccw ? '逆時針' : '順時針') + '。';
+    const a = '(a) M、N 電流相反、P、Q 電流相反 → 兩組對邊都互斥（每種情況都一樣）。';
+    const b = '(b) 磁鐵對各邊的力' + (K.inward ? '往內：迴路想縮小，可滑動的導體棒會互相靠攏' : '往外：迴路想變大，可滑動的導體棒會互相分開') +
+      '；整個迴路被' + (K.loopDown ? '推離' : '拉向') + '磁鐵。';
+    if ($('roSop').textContent !== sop) {
+      $('roSop').textContent = sop; $('roA').textContent = a; $('roB').textContent = b;
+      $('badge').textContent = (K.ccw ? '逆時針' : '順時針') + '｜' + (K.approach ? '來拒' : '去留');
+      $('badge').className = 'badge ' + (K.approach ? 'bad' : 'info');
+    }
+  }
+
+  function tick(now) {
+    const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
+    last = now;
+    if (S.playing) S.phase = (S.phase + dt * 0.6) % 1;
+    draw(); readouts();
+    requestAnimationFrame(tick);
+  }
+
+  const setCfgSeg = E.bindSeg('cfgSeg', (v) => setCfg(v));
+  function setCfg(v) {
+    if (CFGS.indexOf(v) < 0) return;
+    S.cfg = v; setCfgSeg(v); S.phase = 0;
+    E.writeHash({ p: v === 'n-down' ? '' : v }); E.Bridge.changed();
+  }
+  function setPlaying(p) { S.playing = p; $('btnPlay').textContent = p ? '⏸' : '▶'; E.Bridge.changed(); }
+
+  $('btnPlay').addEventListener('click', () => setPlaying(!S.playing));
+  ['mutual', 'magF', 'field'].forEach((id) => $(id).addEventListener('change', (e) => { S[id] = e.target.checked; E.Bridge.changed(); }));
+  $('btnTheme').addEventListener('click', () => { UI.cycleTheme(); draw(); });
+  UI.wirePanel($('btnPanel'), $('app'));
+  E.wireCommonKeys(draw);
+  addEventListener('keydown', (e) => {
+    if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+    if (e.key === ' ') { e.preventDefault(); setPlaying(!S.playing); }
+    else if (e.key >= '1' && e.key <= '4') setCfg(CFGS[+e.key - 1]);
+  });
+
+  E.Bridge.register({
+    id: 'gsat-em/loop-magnet',
+    canvas: canvas,
+    getState: () => ({ cfg: S.cfg, mutual: S.mutual, magF: S.magF, field: S.field, playing: S.playing }),
+    setState: (s) => {
+      if (s.cfg) setCfg(s.cfg);
+      ['mutual', 'magF', 'field'].forEach((k) => { if (typeof s[k] === 'boolean') { S[k] = s[k]; $(k).checked = s[k]; } });
+      if (typeof s.playing === 'boolean') setPlaying(s.playing);
+    },
+    describe: () => {
+      const K = cfgOf(S.cfg);
+      return '水平封閉迴路（導線 M//N、P//Q），' + (K.nDown ? 'N' : 'S') + ' 極朝下的磁鐵在正上方' + (K.approach ? '往下靠近' : '往上遠離') +
+        '：由上往下看感應電流' + (K.ccw ? '逆時針' : '順時針') + '；對邊電流相反而互斥；磁鐵磁場對各邊的力' + (K.inward ? '往內' : '往外') +
+        '，磁鐵與迴路' + (K.approach ? '互相排斥' : '互相吸引') + '。';
+    },
+  });
+
+  // ---------- 自我檢查 ----------
+  (function selfCheck() {
+    const err = [];
+    const want = { 'n-down': true, 's-down': false, 'n-up': false, 's-up': true };   // 逆時針？
+    CFGS.forEach((c) => {
+      const K = cfgOf(c);
+      if (K.ccw !== want[c]) err.push(c + ' 電流方向錯');
+      if (K.inward !== K.approach) err.push(c + ' 靠近應該往內、遠離往外');
+      if (K.loopDown !== K.approach) err.push(c + ' 靠近應該排斥（迴路被往下推）');
+    });
+    UI.reportCheck(err);
+  })();
+
+  const h0 = E.readHash();
+  if (h0.p && CFGS.indexOf(h0.p) >= 0) setCfg(h0.p);
+  UI.watchResize(stage, canvas, draw);
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
